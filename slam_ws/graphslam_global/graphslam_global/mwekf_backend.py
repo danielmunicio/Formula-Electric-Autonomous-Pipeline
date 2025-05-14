@@ -48,16 +48,10 @@ class MWEKF_Backend():
         # n x 3 array of [x, y, color]
         self.cones = None
         self.current_cones_message = None
+        self.P_cones = None
     #################
     # Different Measurement Models 
     #################
-
-    def cones_measurement_linearization(self, x, cones):
-        """
-        Calculates partial derivative of measurement for cones. 
-        Remind me to do partial derivative tmmrw
-        """
-        pass
 
     def h_cones(self, state):
         """
@@ -68,7 +62,6 @@ class MWEKF_Backend():
         Returns: 2n x 1 array of cones
         """
         cones = self.current_cones_message # n x 4 of global index, x, y, color
-        print("CONES: ", self.cones)
         cones_to_grab = []
         for idx in self.current_cones_message[:, 0]:
             cones_to_grab.append(self.cones[int(idx), 0:2])
@@ -334,7 +327,8 @@ class MWEKF_Backend():
         ])       
 
         Q = self.get_Q_cones()
-        P = A_extended @ self.P_cones @ A_extended.T + Q
+        P_extended = # add P of state and P of cones
+        P = A_extended @ self.P_extended @ A_extended.T + Q
 
         C = self.approximate_measurement(x_next, measurement, measurement_type)
         R = self.choose_R(measurement_type)
@@ -347,7 +341,9 @@ class MWEKF_Backend():
 
         cone_corrections = x_adding[4:].reshape(-1, 2)
 
+        # Only add cone corrections to the cones in the measurement 
         cones_new = self.get_cones(indices=measurement[:, 0].astype(int))[:, 0:2] + cone_corrections
+        #P_updated = (np.eye(self.n) - K @ C) @ P
         #self.P = (np.eye(self.n) - K @ C) @ P
         self.state = x_new
         self.cones[measurement[:, 0].astype(int), 0:2] = cones_new
@@ -392,8 +388,16 @@ class MWEKF_Backend():
         """
         if self.cones is None:
             self.cones = cones
+            self.P_cones = np.eye(len(cones))
             return
         self.cones = np.vstack([self.cones, cones])
+
+        # Extend P, and add ones for each new cone
+        n_new = len(cones)
+        self.P_cones = np.block([
+            [self.P_cones,            np.zeros((self.P_cones.shape[0], n_new))],
+            [np.zeros((n_new, self.P_cones.shape[1])), np.eye(n_new)]
+        ])
 
     def get_cones(self, indices=None):
         """

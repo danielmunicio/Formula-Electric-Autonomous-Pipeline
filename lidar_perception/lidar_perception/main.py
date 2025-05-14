@@ -3,7 +3,7 @@ import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import PointCloud2, PointField, PointCloud
 from geometry_msgs.msg import Point32
-from feb_msgs.msg import ConesCartesian
+from feb_msgs.msg import ConesCartesian, State
 import ros2_numpy
 
 # Python Libraries
@@ -93,10 +93,8 @@ class LiDARCones(Node):
             pt.x = float(cone_pose[0])
             pt.y = float(cone_pose[1])
             pt.z = 0.0
-            if pt.y < 0 and pt.y > -1.0:
-                positions.append(pt)
-            else: 
-                print("REMOVING CONE")
+            positions.append(pt)
+
         self.perception_pub.publish(cone_msg)
 
         cones_guess.points = positions
@@ -210,11 +208,15 @@ class LiDARCones(Node):
             cone_positions = np.mean(pointcloud, axis=0)
 
         return cone_positions[0:2]
+    
+    def truth_sub_callback(self, msg):
+        self.x_vals.append((msg.x, perf_counter()))
 
 def main(args=None):
     rclpy.init(args=args)
     node = LiDARCones()
     rclpy.spin(node)
+    print("CLOSING")
     node.destroy_node()
     rclpy.shutdown()
 
