@@ -178,6 +178,10 @@ class GraphSLAMSolve:
             else: 
                 print("MATCHED CONES: ", matched_cones)
                 print("UPDATED NEW CONES: ",updated_new_cones)
+                if len(matched_cones.shape)!=2:
+                    matched_cones = np.empty((0, 4))
+                if len(updated_new_cones.shape)!=2:
+                    updated_new_cones = np.empty((0, 4))
                 total_cones = np.vstack([matched_cones, updated_new_cones])
                 cones_indices = total_cones[:, 0]
 

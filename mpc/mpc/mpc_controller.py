@@ -29,15 +29,16 @@ class MPCPathFollower:
                  RUNTIME_FREQUENCY,
                  ivpsolver,
                  **kwargs):
+        self.USE_WARMSTARTING = True
         self.__dict__.update(kwargs)
         for key in list(locals()):
             if key == 'self':
                 pass
-            elif key in 'QR': 
+            elif key in 'QRP': 
                 setattr(self, key, ca.diag(locals()[key]))
             else:
                 setattr(self, key, locals()[key])
-
+        self.P_default = self.P
         ### initialize optimization variables
         # each column is a timestep containing [states, controls]
         # There are 6 states because we have augmented the state to
@@ -106,7 +107,7 @@ class MPCPathFollower:
         #     q = self.Q, 
         #     r = self.R,
         # )/self.DT
-        self.default_P = self.Q
+        self.default_P = np.diag([5., 5., 50., 0.3, 0.3])
         # formulate dynamics constraint using map, which helps the expression graph be more compact        
         dynamics_constr = self.x[:, 1:] - self.F.map(self.N)(self.x[:, :-1], self.u[:, :-1])
         # formulate differential of u, which we can use to constrain rate of change.
@@ -213,13 +214,13 @@ class MPCPathFollower:
                          [trajectory[5:7, :], ca.DM.zeros(2, 1)]])
         P = ca.DM(P)
         p = ca.vertcat(ca.vec(p), ca.vec(P))
-
         res = self.solver(p=p, lbg=self.lbg, ubg=self.ubg, **self.warmstart)
-        self.warmstart = {
-            'x0': res['x'],
-            'lam_x0': res['lam_x'],
-            'lam_g0': res['lam_g'],
-        }
+        if self.USE_WARMSTARTING:
+            self.warmstart = {
+                'x0': res['x'],
+                'lam_x0': res['lam_x'],
+                'lam_g0': res['lam_g'],
+            }
         self.soln = np.array(ca.reshape(res['x'], self.q.shape)) # (8, self.N+1)
         return self.soln[5:7, 0:1]
 

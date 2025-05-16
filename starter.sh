@@ -1,7 +1,7 @@
 #!/bin/bash
 source install/setup.bash;
 # ros2 run local_path compile_solver;
-# ros2 run 
+ros2 run perception_sim cone_noise_simulator &
 ros2 run mpc mpc &
 # ros2 run mpc2 mpc2 &
 ros2 run global_path global_path &

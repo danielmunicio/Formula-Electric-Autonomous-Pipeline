@@ -15,7 +15,7 @@ from sensor_msgs.msg import PointCloud
 from geometry_msgs.msg import Point32, PoseArray, Pose, Point, Quaternion
 from feb_msgs.msg import State, FebPath, Map
 from ackermann_msgs.msg import AckermannDriveStamped
-from eufs_msgs.msg import WheelSpeeds
+from eufs_msgs.msg import WheelSpeeds, WheelSpeedsStamped
 import scipy as sp
 
 
@@ -33,7 +33,7 @@ class MPC(Node):
     def __init__(self):
         super().__init__('mpc_node')
         # Subscribers
-        self.curr_steer_sub = self.create_subscription(Float64, '/ground_truth/wheel_speeds', self.steer_callback, 1)
+        self.curr_steer_sub = self.create_subscription(WheelSpeedsStamped, '/ground_truth/wheel_speeds', self.steer_callback, 1)
         self.curr_acc_sub = self.create_subscription(Float64, '/odometry/wss', self.acc_callback, 1) 
         self.global_path_sub = self.create_subscription(FebPath, '/path/global', self.global_path_callback, 1)
         self.local_path_sub = self.create_subscription(FebPath, '/path/local', self.local_path_callback, 1)
@@ -90,11 +90,11 @@ class MPC(Node):
         rclpy.shutdown()
 
 
-    def steer_callback(self, msg: WheelSpeeds):
+    def steer_callback(self, msg: WheelSpeedsStamped):
         '''
         Return Steering Angle from steering angle sensor on car
         '''
-        self.curr_steer = float(msg.steer)
+        self.curr_steer = float(msg.speeds.steering)
     
     def acc_callback(self, msg: Float64):
         '''
@@ -122,7 +122,6 @@ class MPC(Node):
         # self.update_term_cost_mats()
 
     def update_term_cost_mats(self):
-        tic = perf_counter()
         self.Ps = []
         for waypt in self.path:
             try:
@@ -169,14 +168,14 @@ class MPC(Node):
         self.curr_state[1] = carstate.y # y value
         self.curr_state[2] = carstate.heading
         self.curr_state[3] = carstate.velocity
-        self.curr_state[4] = carstate.theta
+        # self.curr_state[4] = carstate.theta
     
     def run_control(self):
         if self.race_done: return
         curr_state = self.curr_state
-        
+        # print(self.DT)
         pt = np.array(curr_state[0:2])
-        self.curr_state[4] += self.DT*self.prev_soln[1]
+        # self.curr_state[4] += self.DT*self.prev_soln[1]
         if self.path is not None: 
             idx = np.argmin(np.linalg.norm(self.path[:, :2] - pt, axis=1))
             idxs = (np.arange(idx, idx+10*self.mpc.N, 10))
@@ -191,7 +190,7 @@ class MPC(Node):
             u_traj = self.path[uidxs, 5:7]
             trajectory = np.hstack([x_traj, u_traj]).T
 
-            self.prev_soln = self.mpc.solve(np.array(curr_state), self.prev_soln, trajectory).flatten()
+            self.prev_soln = self.mpc.solve(np.array(self.curr_state), self.prev_soln, trajectory).flatten()
             if not settings.PUBLISH: 
                 # print("skipping!")
                 return 
@@ -204,7 +203,9 @@ class MPC(Node):
             msg = AckermannDriveStamped()
             msg.header.stamp = self.get_clock().now().to_msg()
             msg.drive.acceleration = self.prev_soln[0]  
+            self.curr_state[4] += self.DT*self.prev_soln[1]
             msg.drive.steering_angle = self.curr_state[4]
+            msg.drive.steering_angle_velocity = self.prev_soln[1]# + self.DT*self.prev_soln[1]
 
             # with open("sim_data.txt", "a") as f:
             #     print("------------------------------------------------", file=f)

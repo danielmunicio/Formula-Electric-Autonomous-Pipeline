@@ -83,14 +83,16 @@ class MPCSettings(metaclass=Settings):
     DF_MAX: float = 0.5
     A_DOT_MIN: float = -10.0
     A_DOT_MAX: float = 10.0
-    DF_DOT_MIN: float = -1.0
-    DF_DOT_MAX: float = 1.0
-    Q: list = [5., 5., 0., 0., 0.]
+    DF_DOT_MIN: float = -0.5
+    DF_DOT_MAX: float = 0.5
+    Q: list = [5., 5., 3., 0., 0.]
     R: list = [0., 0.]
+    P: list = [5., 5., 100., 0.3, 0.1]
     RUNTIME_FREQUENCY: float = 100
     nlpsolver = FATROPSolver
-    ivpsolver = MidpointSolver
+    ivpsolver = RK4Solver
     PUBLISH: bool = True
+    USE_WARMSTARTING: bool = False
 
 
 
@@ -101,7 +103,7 @@ class GraphSLAMSolverSettings(metaclass=Settings):
     # initial_cols: int = int(1e4)
     # local_radius: int = int(1e5)
     dclip: dict = {1: 0.5, 2: 0.5, 3: 10.0} # keys are color values
-    max_landmark_distance: float = 1.0
+    # max_landmark_distance: float = 1.0
     dx_weight: float = 1.0
     z_weight: float = 5.0
 
