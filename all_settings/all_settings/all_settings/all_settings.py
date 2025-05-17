@@ -113,8 +113,8 @@ class MWEKFSettings(metaclass=Settings):
     pass
 
 class SimulatorPerceptionSettings(metaclass=Settings):
-    camera_noise_std: float = 0.25
-    lidar_noise_std: float = 0.15
+    camera_noise_std: float = 0.15
+    lidar_noise_std: float = 0.10
 
     # Delay for Camera and LiDAR BETWEEN measurement and send
     camera_delay_mean: float = 0.01

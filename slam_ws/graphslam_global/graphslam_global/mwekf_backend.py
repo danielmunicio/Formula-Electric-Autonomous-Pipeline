@@ -142,7 +142,7 @@ class MWEKF_Backend():
 
     def jac_imu(self, state):
         """
-        Just taking in Yaw of IMU, so h is just [0 0 0 1 0 0 0 ....]
+        Just taking in Yaw of IMU, so is just [0 0 0 1 0 0 0 ....]
         """
         jac = np.zeros((1, len(state)))
         jac[0, 3] = 1
@@ -162,7 +162,7 @@ class MWEKF_Backend():
 
     def jac_wheelspeeds(self, state):
         """
-        Just taking in velocity, so h is just [0 0 1 0 0 0 ....]
+        Just taking in velocity, so is just [0 0 1 0 0 0 ....]
         """
         jac = np.zeros((1, len(state)))
         jac[0, 2] = 1
@@ -327,8 +327,8 @@ class MWEKF_Backend():
         ])       
 
         Q = self.get_Q_cones()
-        P_extended = # add P of state and P of cones
-        P = A_extended @ self.P_extended @ A_extended.T + Q
+        P_extended = self.construct_P_extended(measurement)
+        P = A_extended @ P_extended @ A_extended.T + Q
 
         C = self.approximate_measurement(x_next, measurement, measurement_type)
         R = self.choose_R(measurement_type)
@@ -343,14 +343,17 @@ class MWEKF_Backend():
 
         # Only add cone corrections to the cones in the measurement 
         cones_new = self.get_cones(indices=measurement[:, 0].astype(int))[:, 0:2] + cone_corrections
-        #P_updated = (np.eye(self.n) - K @ C) @ P
-        #self.P = (np.eye(self.n) - K @ C) @ P
-        self.state = x_new
-        self.cones[measurement[:, 0].astype(int), 0:2] = cones_new
+        #P_updated = (np.eye(4 + len(measurement[:, 0])) - K @ C) @ P
+        #P_indices_to_update = measurement[:, 0]
 
+        #self.P[P_indices_to_update, :] = P_updated
+        #self.P = (np.eye(self.n) - K @ C) @ P
+        
+        self.state = x_new 
+        self.cones[measurement[:, 0].astype(int), 0:2] = cones_new
+        self.update_P(measurement, K, C, P)
 
     def get_Q_cones(self):
-        self.P_cones = np.eye(4 + 2 * self.num_cones_in_measurement)
         return np.eye(4 + 2 * self.num_cones_in_measurement)
 
     def choose_R(self, measurement_type):
@@ -383,21 +386,36 @@ class MWEKF_Backend():
 
     def add_cones(self, cones):
         """
-        Add cones to MWEKF window
-        Cones: list of elements (x, y, color)
+        Add cones to MWEKF window.
+        cones: list of elements (x, y, color)
         """
         if self.cones is None:
             self.cones = cones
-            self.P_cones = np.eye(len(cones))
+            self.P_cones = np.eye(4 + 2 * len(cones))
             return
+
+        num_old_cones = len(self.cones)
+        num_new_cones = len(cones)
+
         self.cones = np.vstack([self.cones, cones])
 
-        # Extend P, and add ones for each new cone
-        n_new = len(cones)
+        old_size = self.P_cones.shape[0]
+        new_size = old_size + 2 * num_new_cones
+
+        print("NUM OLD CONES: ", num_old_cones)
+        print("NUM NEW CONES: ", num_new_cones)
+        print("OLD SIZE: ", old_size)
+        print("NEW SIZE: ", new_size)
+
         self.P_cones = np.block([
-            [self.P_cones,            np.zeros((self.P_cones.shape[0], n_new))],
-            [np.zeros((n_new, self.P_cones.shape[1])), np.eye(n_new)]
+            [self.P_cones,                       np.zeros((old_size, 2 * num_new_cones))],
+            [np.zeros((2 * num_new_cones, old_size)), np.eye(2 * num_new_cones)]
         ])
+        
+        print("P CONES SHAPE NOW: ", self.P_cones.shape)
+
+        assert self.P_cones.shape[0] == 4 + 2 * len(self.cones)
+        assert self.P_cones.shape[1] == 4 + 2 * len(self.cones)
 
     def get_cones(self, indices=None):
         """
@@ -408,3 +426,36 @@ class MWEKF_Backend():
             return self.cones
         else:
             return self.cones[indices]
+        
+    def update_P(self, measurement, K, C, P):
+        """
+        Updates P matrix, but only the cones we actually got measurements for 
+        """
+        P_updated = (np.eye(P.shape[0]) - K @ C) @ P
+
+        # Vehicle covariance
+        self.P = P_updated[0:4, 0:4]
+
+        # Update only the relevant cone blocks
+        indices = measurement[:, 0].astype(int)
+        
+        for i, idx in enumerate(indices):
+            self.P_cones[4+idx, 4+idx] = P_updated[4+i, 4+i]
+            self.P_cones[5+idx, 5+idx] = P_updated[5+i, 5+i]
+
+    def construct_P_extended(self, measurement):
+        """
+        Constructs the extended covariance matrix P_extended, 
+        for the cones we actually received in a measurement
+        """
+        indices = measurement[:, 0].astype(int)  # cone indices
+        num_cones = len(indices)
+        P_extended = np.eye(4 + 2 * num_cones)
+        P_extended[:4, :4] = self.P
+        for i, idx in enumerate(indices): 
+            xpart =  self.P_cones[4+idx, 4+idx]
+            ypart = self.P_cones[5+idx, 5+idx]
+            P_extended[4+i, 4+i] = xpart
+            P_extended[5+i, 5+i] = ypart
+
+        return P_extended
