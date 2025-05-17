@@ -41,7 +41,7 @@ class RealsenseCameraOnly(Node):
     def __init__(self):
         super().__init__('sensor_fusion_node')
 
-        realsense_camera_topic = '/camera/realsense2/color/image_raw'
+        realsense_camera_topic = '/camera/realsense_imu/color/image_raw'
         realsense_depth_camera_topic = '/camera/realsense2/aligned_depth_to_color/image_raw'
 
         self.image_sub_realsense = self.create_subscription(Image, realsense_camera_topic, self.realsense_callback, qos_profile_sensor_data)
