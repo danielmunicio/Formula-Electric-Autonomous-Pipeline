@@ -265,8 +265,8 @@ class GraphSLAM_Global(Node):
             cartesian_cones = np.vstack((cone_dx, cone_dy, cone_matrix[:,2])).T # n x 3 array of n cones and dx, dy, color   -- input for update_graph
 
         
-        distance_solve_condition = np.linalg.norm(self.last_slam_update-np.array([self.currentstate.x, self.currentstate.y])) > 1.0
-        time_solve_condition = time.time() - self.time > 0.3
+        distance_solve_condition = np.linalg.norm(self.last_slam_update-np.array([self.currentstate.x, self.currentstate.y])) > settings.solve_distance
+        time_solve_condition = time.time() - self.time > settings.solve_frequency
         # Check depending on if ready to solve based on whether you're solving by time or by condition
         ready_to_solve = (self.solve_by_time and time_solve_condition) or (not self.solve_by_time and distance_solve_condition)
 
@@ -285,7 +285,6 @@ class GraphSLAM_Global(Node):
             return
         if ready_to_solve:
             # last_slam_update initialized to infinity, so set current state x,y to 0 in the case. otherwise, update graph with relative position from last update graph
-            print("CARTESIAN CONES: ", type(cartesian_cones[:, 2].flatten().astype(np.uint8)))
             self.slam.update_graph(
                 np.array([self.currentstate.x, self.currentstate.y])-self.last_slam_update if self.last_slam_update[0]<999999999.0 else np.array([0.0, 0.0]), 
                                    cartesian_cones[:, :2], 
@@ -357,7 +356,8 @@ class GraphSLAM_Global(Node):
         self.local_map.header.frame_id = "map"
 
         self.local_map_pub.publish(self.local_map)
-
+        print("PUBLISHED LOCAL MAP")
+        print("SOLVE FREQUENCY: ", )
         if self.publish_to_rviz:
             # Publish SLAM Position visual
             position_guess = PointCloud()

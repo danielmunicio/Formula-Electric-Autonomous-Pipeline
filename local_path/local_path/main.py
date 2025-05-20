@@ -16,12 +16,13 @@ from geometry_msgs.msg import PoseStamped
 from geometry_msgs.msg import Pose
 from geometry_msgs.msg import Quaternion, Point
 import matplotlib.pyplot as plt
-from time import sleep
+from time import sleep, perf_counter
 from .distance_cone_order import distance_cone_order
 from .ConeHistory import ConeHistory
 from .ConeVisualizer import ConeVisualizer
 from .GifVisualizer import GifVisualizer
 from .ConeOrdering import ConeOrdering
+
 class LocalPath(Node):
     def __init__(self):
         super().__init__("local_path")
@@ -59,18 +60,23 @@ class LocalPath(Node):
         self.destroy_node() # we don't need anymore after we get the global path
         
     def listener_cb(self, msg: Map):
+        starting_time = perf_counter()
         if self.finished: 
             return
 
-        #lists are reversed
         if len(list(msg.left_cones_x))<=1 or len(list(msg.right_cones_x))<=1:
             return
         
         if self.distance_cone_order: 
+            start = perf_counter()
             left, right = distance_cone_order(msg, self.state)
+            if left is None or right is None:
+                return
+            print("TIME TAKEN FOR CONE ORDER: ", perf_counter() - start)
         else:
             left, right = ConeOrdering(msg, self.state, self.cone_history, self.GifVisualizer)
 
+        start_solve = perf_counter()
         try:
             self.res = self.g.solve(left, right, self.state, err_ok=(self.fails>-0.5 and self.fails <=2))
             self.fails=0
@@ -80,9 +86,13 @@ class LocalPath(Node):
                 return
         except UnboundLocalError:
             return
+        finish_solve = perf_counter()
+        print("TIME TAKEN FOR SOLVE: ", finish_solve - start_solve)
         res = self.res
         # print("ok after solve try/except")
         states, controls = self.g.to_constant_tgrid(mpc_settings.DT*0.1, **self.res)
+
+        print("TIME TAKEN FOR T GRID: ", perf_counter() - finish_solve)
         # print("ok converting to constant tgrid")
         # states = np.zeros((50, 4))
         path_msg = FebPath()
@@ -101,6 +111,8 @@ class LocalPath(Node):
         #     print("local path:", path_msg, file=f)
         #     print("----------------------------------------")
         self.pc_publisher.publish(path_msg)
+        finishing_time = perf_counter()
+        print("TOTAL TIME: ", finishing_time - starting_time)
         pc_msg = PointCloud()
         pts = []
         
@@ -108,17 +120,6 @@ class LocalPath(Node):
             np.array([list(msg.left_cones_x), list(msg.left_cones_y)]).T,
             np.array([list(msg.right_cones_x), list(msg.right_cones_y)]).T,
         )
-        fwd = np.array([self.state[:2]]) + 0.5*np.array([[np.cos(self.state[2]), np.sin(self.state[2])]])
-        # print(fwd.shape)
-        for x in np.vstack([left, right, states[:, :2], np.array([self.state[:2]]), fwd]):
-            pts.append(Point32())
-            pts[-1].x = x[0]
-            pts[-1].y = x[1]
-            pts[-1].z = 0.0
-        pc_msg.points = pts
-        pc_msg.header.frame_id = "map"
-        pc_msg.header.stamp = self.get_clock().now().to_msg()
-        self.pointcloud_pub.publish(pc_msg)
 
         m = Path()
         poses = []
@@ -138,7 +139,6 @@ class LocalPath(Node):
         m.header.frame_id = "map"
 
         self.path_pub.publish(m)
-        # print(m)
 
 
     def state_callback(self, carstate: State):

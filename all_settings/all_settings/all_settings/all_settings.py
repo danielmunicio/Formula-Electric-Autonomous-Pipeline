@@ -106,10 +106,10 @@ class GraphSLAMSolverSettings(metaclass=Settings):
 
 class GraphSLAMSettings(metaclass=Settings):
     publish_to_rviz: bool = True
-    local_radius: int = int(10)
+    local_radius: int = int(20)
     local_vision_delta: float = pi / 2 # how far into periphery of robot heading on each side to include local cones (robot has tunnel vision if this is small) (radians)
     solve_by_time: bool = True # Solve based on distance traveled otherwise
-    solve_frequency: float = 0.3 # Time in seconds between solves
+    solve_frequency: float = 0.1 # Time in seconds between solves
     solve_distance: float = 1.0 # Distance in meters between solves 
     using_wheelspeeds: bool = True
 

@@ -35,7 +35,6 @@ def distance_cone_order(msg: Map, state: list[float]):
             filtered_right = np.vstack([filtered_right, [cone[0], cone[1]]])
 
     pt_cone = np.array(pt_cone)
-    print(pt_cone)
     while len(filtered_left) > 0:
         left_distances = np.linalg.norm(filtered_left - pt_cone, axis=1)
         closest_left_idx = np.argmin(left_distances)
@@ -55,7 +54,7 @@ def distance_cone_order(msg: Map, state: list[float]):
         pt_cone = closest_right
     
     if (len(right_sorted) < 1 or len(left_sorted) < 1):
-        raise RuntimeError
+        return None, None
     left_interpolated, right_interpolated = interpolate_between_cones(left_sorted, right_sorted)
     return left_interpolated, right_interpolated
 
