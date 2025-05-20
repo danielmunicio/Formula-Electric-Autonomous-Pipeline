@@ -15,8 +15,7 @@ from .GraphSLAMSolve import GraphSLAMSolve
 from all_settings.all_settings import GraphSLAMSolverSettings as solver_settings
 from all_settings.all_settings import GraphSLAMSettings as settings
 from all_settings.all_settings import MPCSettings as mpc_settings
-from .utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar
-from .icp import run_icp, plot_icp
+from ..utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar
 
 class MWEKF_Backend():
     def __init__(self, SLAM, x0):

@@ -50,9 +50,9 @@ class LocalOptSettings(metaclass=Settings):
     FRIC_MAX: Union[float, Function] = 7.0
     write_to_file = False
     save_to_gif = False
-    use_history = True
+    use_history = False
     filtering_method = 0
-    distance_cone_order: bool = False
+    distance_cone_order: bool = True
 
 class FATROPSolver(metaclass=Settings):
     name = 'fatrop'
@@ -94,9 +94,6 @@ class MPCSettings(metaclass=Settings):
     PUBLISH: bool = True
     USE_WARMSTARTING: bool = False
 
-
-
-
 class GraphSLAMSolverSettings(metaclass=Settings):
     x0: np.ndarray = np.array([0.0, 0.0])
     # initial_rows: int = int(1e4)
@@ -120,7 +117,7 @@ class GraphSLAMSettings(metaclass=Settings):
     using_simulator: bool = True
     # Whether or not to use ground truth (perfectly accurate) measurements or not 
     using_ground_truth_cones: bool = True
-    using_ground_truth_wheelspeeds: bool = False # Whether or not to use the perfect wheel speeds
+    using_ground_truth_wheelspeeds: bool = True # Whether or not to use the perfect wheel speeds
     bypass_SLAM: bool= False # Bypasses SLAM Entirely, publishes ground truth position
     instant_global_map: bool = False # Whether or not to instantly publish the global map
     # Hardware Based Settings
@@ -128,7 +125,7 @@ class GraphSLAMSettings(metaclass=Settings):
     NUM_LAPS: int = 3
 
     # Whether or not we are using MWEKF Implementation
-    using_mwekf: bool = True
+    using_mwekf: bool = False
 
 class MWEKFSettings(metaclass=Settings):
     max_landmark_distance_camera: float = 1.4

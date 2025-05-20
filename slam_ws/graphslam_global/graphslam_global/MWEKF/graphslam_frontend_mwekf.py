@@ -16,8 +16,7 @@ from eufs_msgs.msg import WheelSpeedsStamped
 from eufs_msgs.msg import CarState
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
 from sensor_msgs.msg import PointCloud
-from .utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar, rotate_and_translate_cones
-from .ground_truth_publisher import Ground_Truth_Publisher
+from ..utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar, rotate_and_translate_cones
 from .mwekf_backend import MWEKF_Backend
 
 from feb_msgs.msg import State, FebPath, Map, Cones, ConesCartesian

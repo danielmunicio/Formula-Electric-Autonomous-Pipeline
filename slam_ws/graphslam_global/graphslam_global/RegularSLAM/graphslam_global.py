@@ -1,7 +1,7 @@
 import numpy as np
-from graphslamrs import GraphSLAMSolve
+from .GraphSLAMSolve import GraphSLAMSolve
 from all_settings.all_settings import GraphSLAMSettings as settings
-from all_settings.all_settings import GraphSLAMRSSolverSettings as solver_settings
+from all_settings.all_settings import GraphSLAMSolverSettings as solver_settings
 from time import perf_counter
 import math
 import time
@@ -14,8 +14,8 @@ from eufs_msgs.msg import WheelSpeedsStamped
 from eufs_msgs.msg import CarState
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
 from sensor_msgs.msg import PointCloud
-from .utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar
-from .ground_truth_publisher import Ground_Truth_Publisher
+from ..utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar
+from ..SLAMBypass.ground_truth_publisher import Ground_Truth_Publisher
 
 from feb_msgs.msg import State, FebPath, Map, Cones
 from eufs_msgs.msg import ConeArrayWithCovariance, ConeWithCovariance
@@ -285,10 +285,11 @@ class GraphSLAM_Global(Node):
             return
         if ready_to_solve:
             # last_slam_update initialized to infinity, so set current state x,y to 0 in the case. otherwise, update graph with relative position from last update graph
+            print("CARTESIAN CONES: ", type(cartesian_cones[:, 2].flatten().astype(np.uint8)))
             self.slam.update_graph(
                 np.array([self.currentstate.x, self.currentstate.y])-self.last_slam_update if self.last_slam_update[0]<999999999.0 else np.array([0.0, 0.0]), 
                                    cartesian_cones[:, :2], 
-                                   cartesian_cones[:, 2].flatten().astype(np.uint8).tolist()) # old pre-ros threading
+                                   cartesian_cones[:, 2].flatten().astype(np.uint8)) # old pre-ros threading
             # print(cartesian_cones.T.shape)
             self.last_slam_update = np.array([self.currentstate.x, self.currentstate.y])
             self.time = time.time()
@@ -300,7 +301,7 @@ class GraphSLAM_Global(Node):
         # last_slam_update initialized to infinity, so set current state x,y to 0 in the case. otherwise, update graph with relative position from last update graph
         self.slam.update_graph(np.array([self.currentstate.x, self.currentstate.y])-self.last_slam_update if self.last_slam_update[0]<999999999.0 else np.array([0.0, 0.0]), 
                                 cartesian_cones[:, :2], 
-                                cartesian_cones[:, 2].flatten().astype(np.uint8).tolist()) # old pre-ros threading
+                                cartesian_cones[:, 2].flatten().astype(np.uint8)) # old pre-ros threading
         # print(cartesian_cones.T.shape)
         self.last_slam_update = np.array([self.currentstate.x, self.currentstate.y])
         self.time = time.time()
