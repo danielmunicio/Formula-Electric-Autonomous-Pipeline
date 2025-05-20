@@ -1,10 +1,36 @@
 from launch import LaunchDescription
 from launch_ros.actions import Node
+from ament_index_python.packages import get_package_share_directory
+import os
 
 def generate_launch_description():
+    # Path to the RViz config for RSLiDAR
+    rviz_config = os.path.join(
+        get_package_share_directory('rslidar_sdk'),
+        'rviz',
+        'rviz2.rviz'
+    )
+
     return LaunchDescription([
+        # RSLiDAR SDK node
         Node(
-            package='realsense2_camera',  # or your camera driver package
+            namespace='rslidar_sdk',
+            package='rslidar_sdk',
+            executable='rslidar_sdk_node',
+            output='screen'
+        ),
+
+        # RViz2 node with RSLiDAR config
+        Node(
+            namespace='rviz2',
+            package='rviz2',
+            executable='rviz2',
+            arguments=['-d', rviz_config]
+        ),
+
+        # RealSense IMU camera node
+        Node(
+            package='realsense2_camera',
             executable='realsense2_camera_node',
             name='realsense_imu',
             namespace='camera',
@@ -20,8 +46,10 @@ def generate_launch_description():
                 'serial_no': '344422072170',
             }]
         ),
+
+        # RealSense RGBD camera node
         Node(
-            package='realsense2_camera',  # or your camera driver package
+            package='realsense2_camera',
             executable='realsense2_camera_node',
             name='realsense2',
             namespace='camera',
