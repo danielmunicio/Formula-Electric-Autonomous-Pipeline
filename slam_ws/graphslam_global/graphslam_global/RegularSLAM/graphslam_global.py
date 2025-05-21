@@ -8,7 +8,7 @@ import time
 
 import rclpy
 from rclpy.node import Node
-from std_msgs.msg import Float64, Header, Bool
+from std_msgs.msg import Float64, Header, Bool, Float64MultiArray
 from sensor_msgs.msg import Imu
 from eufs_msgs.msg import WheelSpeedsStamped
 from eufs_msgs.msg import CarState
@@ -45,7 +45,7 @@ class GraphSLAM_Global(Node):
             self.using_ground_truth_cones = settings.using_ground_truth_cones
             self.using_ground_truth_wheelspeeds = settings.using_ground_truth_wheelspeeds
             self.using_ground_truth_state = settings.bypass_SLAM
-
+        self.using_ground_truth_state = False
         self.statetimestamp = 0.0
         self.currentstate = State()
         self.currentstate.x = 0.0 
@@ -56,7 +56,10 @@ class GraphSLAM_Global(Node):
         self.global_map = Map()
         self.local_map = Map()
         self.time = time.time()
-        
+        self.calibrated = [False, False]
+        self.start_time = self.time
+        self.initial_wheelspeeds = None
+        self.dist_traveled_wheelspeed = 0
         # how far into periphery of robot heading on each side to include local cones (robot has tunnel vision if this is small) (radians)
         # for handling new messages during the solve step
         self.finished = False
@@ -77,9 +80,10 @@ class GraphSLAM_Global(Node):
             
             self.state_subby = self.create_subscription(CarState, '/ground_truth/state', self.state_sub, 1,)
         else: 
-            self.cones_sub = self.create_subscription(Cones, '/perception_cones', self.cones_callback, 1)
+            print('hit here')
+            self.cones_sub = self.create_subscription(ConesCartesian, '/perception_cones', self.cones_callback, 1)
             if (self.using_wheelspeeds):
-                self.wheelspeeds = self.create_subscription(Float64, '/odometry/wheelspeeds', self.wheelspeed_sub, 1)
+                self.wheelspeeds = self.create_subscription(Float64MultiArray, '/odometry/wheelspeeds', self.wheelspeed_sub, 1)
 
         # IMU subscriber the same for both car and sim
         self.imu_sub = self.create_subscription(Imu, '/imu', self.imu_callback, 1)
@@ -99,6 +103,8 @@ class GraphSLAM_Global(Node):
             self.positionguess = self.create_publisher(PointCloud, '/slam/guessed_positions', 1)
             self.pose_pub = self.create_publisher(PoseStamped, '/slam/pose', 1)
 
+            self.get_logger().info('Successfully Initialized GraphSLAM')
+
     def state_sub(self, state: CarState):
         """ This is a callback function for the SIMULATORS ground truth carstate. 
             Currently being used to get the cars position so we can calculate the cones R, theta properly.
@@ -113,8 +119,21 @@ class GraphSLAM_Global(Node):
     def wheelspeed_sub_sim(self, msg: WheelSpeedsStamped):
         self.currentstate.velocity = ((msg.speeds.lb_speed + msg.speeds.rb_speed)/2)*np.pi*0.505/60
 
-    def wheelspeed_sub(self, msg: Float64): 
-        self.velocity = msg.data
+    def wheelspeed_sub(self, msg: Float64MultiArray): 
+        print("hit here")
+        if self.calibrated[0] is False:
+            self.initial_wheelspeeds = msg.data
+            self.last_wheelspeed = time.perf_counter()
+            self.calibrated[0] = True
+            return
+        circumf = 0.4064 * np.pi
+        ticks_per_rotation = 80
+        delta_ticks = np.average([msg.data[0] - self.initial_wheelspeeds[0], msg.data[1] - self.initial_wheelspeeds[1]])
+        self.initial_wheelspeeds[0] = msg.data[0]
+        self.initial_wheelspeeds[1] = msg.data[1]
+        dx = circumf * delta_ticks / ticks_per_rotation
+        print("DX: ", dx)
+        self.dist_traveled_wheelspeed += dx
 
     def update_state(self, dx: np.array, yaw: float, velocity: float) -> None:
         """
@@ -145,24 +164,31 @@ class GraphSLAM_Global(Node):
         - geometry_msgs/Vector3 linear_acceleration
         - float64[9] linear_acceleration_covariance
         """
-        if self.finished or self.using_ground_truth_state:
+        if self.calibrated[1] is False:
+            self.initial_imu = np.radians(imu.orientation.x)
+            self.calibrated[1] = True
+            return
+        if self.finished or self.using_ground_truth_state or self.calibrated[0] is False:
             return
         # process time
         dt = compute_timediff(self, imu.header)
         if (dt > 1):
             return
-
-        self.currentstate.heading = quat_to_euler(imu.orientation)
-
+        
+        if self.using_simulator:
+            self.currentstate.heading = quat_to_euler(imu.orientation)
+        else:
+            self.currentstate.heading = -1 * (np.radians(imu.orientation.x) - self.initial_imu)
         if (self.using_wheelspeeds == False): 
             delta_velocity = compute_delta_velocity(imu.linear_acceleration, dt, self.imu_direction)
             velocity = self.currentstate.velocity + delta_velocity
             self.currentstate.velocity = velocity
+            dx = self.currentstate.velocity * dt * np.array([math.cos(self.currentstate.heading), math.sin(self.currentstate.heading)])
+        else: 
+            dx = self.dist_traveled_wheelspeed * np.array([math.cos(self.currentstate.heading), math.sin(self.currentstate.heading)])
+            self.dist_traveled_wheelspeed = 0
+            print("OVERALL DX: ", dx)
 
-        # for now, we assume velocity is in the direction of heading
-        # generate dx [change in x, change in y] to add new pose to graph
-        dx = self.currentstate.velocity * dt * np.array([math.cos(self.currentstate.heading), math.sin(self.currentstate.heading)])
-        
         self.update_state(dx, self.currentstate.heading, self.currentstate.velocity)
         self.state_pub.publish(self.currentstate)
 
@@ -210,27 +236,26 @@ class GraphSLAM_Global(Node):
             cartesian_cones = np.vstack((cone_dx, cone_dy, cone_matrix[:,2])).T # n x 3 array of n cones and dx, dy, color   -- input for update_graph
 
         else: 
-            cone_matrix = [[], [], []]
-            array_len = len(cones.r)
-            for idx in range(array_len): 
-                if cones.r[idx] >  self.local_radius: 
-                    pass
-                else:
-                    cone_matrix[0].append(cones.r[idx])
-                    cone_matrix[1].append(cones.theta[idx])
-                    cone_matrix[2].append(cones.color[idx])
-        
-            cone_matrix = np.array(cone_matrix).T
-            cone_dx = cone_matrix[:,0] * np.cos(cone_matrix[:,1]+self.currentstate.heading)# r * cos(theta) element wise
-            cone_dy = cone_matrix[:,0] * np.sin(cone_matrix[:,1]+self.currentstate.heading) # r * sin(theta) element_wise
-            cartesian_cones = np.vstack((cone_dx, cone_dy, cone_matrix[:,2])).T # n x 3 array of n cones and dx, dy, color   -- input for update_graph
+            # Convert cone lists to (N, 3) matrix: each row is [x, y, color]
+            cone_matrix = np.array([cones.x, cones.y, cones.color]).T
 
-        # Dummy function for now, need to update graph and solve graph on each timestep
-        if self.finished:
-            return
-        
-        distance_solve_condition = np.linalg.norm(self.last_slam_update-np.array([self.currentstate.x, self.currentstate.y])) > 1.0
-        time_solve_condition = time.time() - self.time > 0.3
+            # 2D rotation matrix using car's heading
+            R = np.array([
+                [np.cos(self.currentstate.heading), -np.sin(self.currentstate.heading)],
+                [np.sin(self.currentstate.heading),  np.cos(self.currentstate.heading)]
+            ])
+
+            # Translation from LiDAR to CoG (forward offset of LiDAR)
+            T = np.array([-0.9652, 0]) 
+            cone_positions = cone_matrix[:, :2].T
+            # Rotate and translate
+            cones_local = (R @ cone_positions).T + T
+
+            cone_colors = cone_matrix[:, 2:]
+            cartesian_cones = np.hstack([cones_local, cone_colors])
+
+        distance_solve_condition = np.linalg.norm(self.last_slam_update-np.array([self.currentstate.x, self.currentstate.y])) > settings.solve_distance
+        time_solve_condition = time.time() - self.time > settings.solve_frequency
         # Check depending on if ready to solve based on whether you're solving by time or by condition
         ready_to_solve = (self.solve_by_time and time_solve_condition) or (not self.solve_by_time and distance_solve_condition)
 

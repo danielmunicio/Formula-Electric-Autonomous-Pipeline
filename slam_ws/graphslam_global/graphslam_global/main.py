@@ -17,6 +17,7 @@ def main(args=None):#
         rclpy.spin(graphslam_bypass_node)
         rclpy.shutdown()
     else:
+        print("initializing normal graphslam")
         graphslam_global_node = GraphSLAM_Global()
         rclpy.spin(graphslam_global_node)
         rclpy.shutdown()
