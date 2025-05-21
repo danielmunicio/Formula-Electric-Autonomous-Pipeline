@@ -62,7 +62,6 @@ class EarlyStageFusionNode(Node):
     def lidar_callback(self, msg):
         self.lidar_msg = msg
         if self.realsense_left_image_msg is not None and self.realsense_right_image_msg is not None:
-            print('going')
             self.process()
 
 
@@ -99,9 +98,9 @@ class EarlyStageFusionNode(Node):
         cones_color = []
         segmentation_outputs, classes, conf = self.model_operator.predict(left_img)
         x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D)
-        cones_x += x
-        cones_y += y
-        cones_color += color
+        # cones_x += x
+        # cones_y += y
+        # cones_color += color
         
         # Now do Right Image
         segmentation_outputs, classes, conf = self.model_operator.predict(right_img)
@@ -129,7 +128,7 @@ class EarlyStageFusionNode(Node):
         camera_matrix: Intrinsic Camera Matrix
         """
         if left:
-            R = self.left_01R
+            R = self.left_R
             T = self.left_T
         else:
             R = self.right_R
@@ -162,12 +161,12 @@ class EarlyStageFusionNode(Node):
                     centroid = np.average(vertices, axis=0)
                     vertices = np.array([centroid + 0.9 * (v-centroid) for v in vertices], np.int32)
                     cv2.fillPoly(mask, [vertices], 1)
-                    x_coords = points2D[:, 0]
+                    x_coords =  points2D[:, 0]
                     y_coords = points2D[:, 1]
                     in_polygon = mask[y_coords, x_coords] == 1
                     points_in_polygon = points3D[in_polygon]
 
-                    if len(points_in_polygon > 0):
+                    if len(points_in_polygon > 20):
                         x_pos = np.median(points_in_polygon[:, 0])
                         y_pos = np.median(points_in_polygon[:, 1])
                         color_cone = classes[idx]
@@ -179,6 +178,66 @@ class EarlyStageFusionNode(Node):
         return x, y, color
     
 
+    def get_distances_debug(self, segmentation_outputs, classes, conf, h, w, points2D, points3D, image):
+        x = []
+        y = []
+        color = []
+
+        for idx, segmentation_output in enumerate(segmentation_outputs):
+            if conf[idx] > settings.yolo_min_confidence:
+                mask = np.zeros((h, w), dtype=np.uint8)
+                vis_image = image.copy()
+
+                if len(segmentation_output) != 0:
+                    # Reshape and scale polygon
+                    vertices = np.array(segmentation_output, np.int32)
+                    centroid = np.average(vertices, axis=0)
+                    vertices = np.array([centroid + 0.9 * (v - centroid) for v in vertices], np.int32)
+
+                    # Draw polygon outline
+                    cv2.polylines(vis_image, [vertices], isClosed=True, color=(255, 0, 0), thickness=2)
+                    cv2.fillPoly(mask, [vertices.reshape(-1, 2)], 1)
+
+                    # Get 2D points
+                    x_coords = points2D[:, 0].astype(int)
+                    y_coords = points2D[:, 1].astype(int)
+
+                    # Ensure indices are within bounds
+                    x_coords = np.clip(x_coords, 0, w - 1)
+                    y_coords = np.clip(y_coords, 0, h - 1)
+
+                    # Find which 2D points are inside the polygon
+                    in_polygon = mask[y_coords, x_coords] == 1
+                    points_in_polygon = points3D[in_polygon]
+                    matched_points2D = points2D[in_polygon]
+
+                    # Draw matching points
+                    for pt in matched_points2D:
+                        cv2.circle(vis_image, (int(pt[0]), int(pt[1])), radius=3, color=(0, 255, 0), thickness=-1)
+
+                    # Optionally: Draw the centroid
+                    centroid_int = tuple(np.round(centroid).astype(int))
+                    cv2.circle(vis_image, centroid_int, 5, (0, 0, 255), -1)  # red dot
+
+                    # Show one image at a time
+                    cv2.imshow(f"Segmentation {idx}", vis_image)
+                    print(f"[INFO] Showing segmentation {idx} (class {classes[idx]}, confidence {conf[idx]:.2f})")
+                    cv2.waitKey(0)
+                    cv2.destroyAllWindows()
+
+                    if len(points_in_polygon) > 0:
+                        x_pos = np.median(points_in_polygon[:, 0])
+                        y_pos = np.median(points_in_polygon[:, 1])
+                        color_cone = classes[idx]
+                        x.append(float(x_pos))
+                        y.append(float(y_pos))
+                        color.append(int(color_cone))
+
+        chosen_classes = [self.yolo_class_to_feb_class[self.classesToActual[int(color[i])]] for i in range(len(color))]
+
+        return x, y, color
+
+    
 def main(args=None):
     rclpy.init(args=args)
     node = EarlyStageFusionNode()
