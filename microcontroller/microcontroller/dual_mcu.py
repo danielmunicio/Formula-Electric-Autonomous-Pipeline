@@ -38,7 +38,7 @@ class Arduino(Node):
         self.serial_port_teensy = '/dev/serial/by-id/usb-Teensyduino_USB_Serial_15587230-if00'  # Update this with serial port if changes
         self.serial_port_arduino = '/dev/serial/by-id/usb-Arduino__www.arduino.cc__0043_74132343530351106251-if00'
         self.baud_rate = 115200
-        self.ser_teensy = serial.Serial(self.serial_port, self.baud_rate)
+        self.ser_teensy = serial.Serial(self.serial_port_teensy, self.baud_rate)
         self.ser_arduino = serial.Serial(self.serial_port_arduino, self.baud_rate)
 
         # Create a timer that goes off every 0.001 seconds, and calls self.recieve_serial_values
@@ -66,7 +66,7 @@ class Arduino(Node):
     def recieve_serial_values(self):
         #Note: This probably isn't the most time efficient method of doing this, but I just wrote this in a day for push-testing
         if self.ser_teensy.in_waiting > 0: 
-            data = self.ser.readline()
+            data = self.ser_teensy.readline()
 
             ticks_pattern = re.compile(r'Left Ticks: (-?\d+)\s*\|\s*Right Ticks: (-?\d+)')
 
@@ -74,7 +74,9 @@ class Arduino(Node):
             velocity_match = ticks_pattern.search(str(data))
             if velocity_match: 
                 msg = Float64MultiArray()
-                msg.data = [float(velocity_match.group(1)), float(velocity_match.group(2))]
+
+                # NOTE: THEYRE ACTUALLY FLIPPED !!!
+                msg.data = [float(velocity_match.group(2)), float(velocity_match.group(1))]
                 self.wheelspeed_publisher.publish(msg)
                 self.get_logger().info(f"Published Wheelspeed data: {msg.data}")
 
