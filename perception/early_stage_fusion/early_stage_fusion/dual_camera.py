@@ -11,30 +11,19 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, CameraInfo, PointCloud2
 from cv_bridge import CvBridge, CvBridgeError
 import ros2_numpy
-import image_geometry
-from .file_operations import FileOperations
-from .model_operations import ModelOperations
 from feb_msgs.msg import Cones, ConesCartesian
 from sensor_msgs.msg import PointCloud
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
-import tf2_ros
-import tf2_geometry_msgs
-from .visual_debugging import publish_perception_visual
+
 from all_settings.all_settings import EarlyStageFusionSettings as settings
-
-
-# Global variables
-FIRST_TIME = True
-CV_BRIDGE = CvBridge()
-CAMERA_MODEL = image_geometry.PinholeCameraModel()
+from .model_operations import ModelOperations
+from .visual_debugging import publish_perception_visual
 
 # Global paths
-PKG_PATH = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-CALIB_PATH = 'calibration_data/lidar_camera_calibration'
 UTILITIES_PATH = '/home/daniel/feb-system-integration/sensor_fusion/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities'
 
 
-class RealsenseCameraOnly(Node):
+class EarlyStageFusionNode(Node):
     def __init__(self):
         super().__init__('sensor_fusion_node')
 
@@ -57,8 +46,11 @@ class RealsenseCameraOnly(Node):
         self.yolo_class_to_feb_class = {8: 2, 1: 1, 0: 0, 7: 0, 9: 0}
 
         self.model_operator = ModelOperations(UTILITIES_PATH)
-        self.setup()
-        self.bridge = CvBridge
+        self.bridge = CvBridge()
+
+        self.left_R, self.left_T = settings.left_R, settings.left_T
+        self.right_R, self.right_T = settings.right_R, settings.right_T
+
         self.get_logger().info('Successfully Initialized Early State Fusion')
 
     def realsense_left_callback(self, msg):
@@ -70,64 +62,61 @@ class RealsenseCameraOnly(Node):
     def lidar_callback(self, msg):
         self.lidar_msg = msg
         if self.realsense_left_image_msg is not None and self.realsense_right_image_msg is not None:
+            print('going')
             self.process()
 
-    def setup(self):
-        self.get_logger().info('Setting up camera model')
-        camera_info_msg = CameraInfo()
-        camera_info_msg.header.frame_id = 'camera_frame'
-        camera_info_msg.distortion_model = 'plumb_bob'
-        h, w, d, k, p = FileOperations.get_intrinsic_parameters(UTILITIES_PATH, realsenseCamera=True)
-        camera_info_msg.height = int(h)
-        camera_info_msg.width = int(w)
-        camera_info_msg.d = d
-        camera_info_msg.k = k
-        camera_info_msg.p = p
-        CAMERA_MODEL.fromCameraInfo(camera_info_msg)
-        self.left_R, self.left_T = settings.left_R, settings.left_T
-        self.right_R, self.right_T = settings.right_R, settings.right_R
 
 
     def process(self):
 
         # Processing Images 
         # -----------------------------------------------------------------------------
-        h, w, _, camera_matrix, _ = FileOperations.get_intrinsic_parameters(UTILITIES_PATH, realsenseCamera=True)
         h, w = 480, 640
-        camera_matrix = np.array(camera_matrix, dtype=np.float64).reshape(3, 3)
-        inv_camera_matrix = np.linalg.inv(camera_matrix)
+        left_camera_matrix = settings.left_intrinsic
+        right_camera_matrix = settings.right_intrinsic
+
         # Flip left image over
-        left_img = CV_BRIDGE.imgmsg_to_cv2(self.realsense_left_image_msg, 'bgr8')
+        left_img = self.bridge.imgmsg_to_cv2(self.realsense_left_image_msg, 'bgr8')
         left_img = cv2.flip(left_img, -1)
-        right_img = CV_BRIDGE.imgmsg_to_cv2(self.realsense_right_image_msg, 'bgr8')
+        right_img = self.bridge.imgmsg_to_cv2(self.realsense_right_image_msg, 'bgr8')
         # ------------------------------------------------------------------------------
 
         # Processing PointCloud 
         # ------------------------------------------------------------------------------
         points3D = ros2_numpy.point_cloud2.point_cloud2_to_array(self.lidar_msg)['xyz'].astype(np.float64)
         points3D_homogeneous = np.hstack((points3D[:, :3], np.ones((points3D.shape[0], 1))))
-        left_points2D, left_points3D = self.process_pointcloud(points3D, points3D_homogeneous, camera_matrix, left=True, h=h, w=w)
-        right_points2D, right_points3D = self.process_pointcloud(points3D, points3D_homogeneous, camera_matrix, left=True, h=h, w=w)
+        left_points2D, left_points3D = self.process_pointcloud(points3D, points3D_homogeneous, left_camera_matrix, left=True, h=h, w=w)
+        right_points2D, right_points3D = self.process_pointcloud(points3D, points3D_homogeneous, right_camera_matrix, left=False, h=h, w=w)
         
         # ------------------------------------------------------------------------------
 
+        # Get Distances
+        # --------------------------------------------------------------------------------
         cones_msg = ConesCartesian()
-
         # Do Left Image
+        cones_x = []
+        cones_y = []
+        cones_color = []
         segmentation_outputs, classes, conf = self.model_operator.predict(left_img)
         x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D)
-        cones_msg.x = x
-        cones_msg.y = y
-        cones_msg.color = color
+        cones_x += x
+        cones_y += y
+        cones_color += color
         
         # Now do Right Image
         segmentation_outputs, classes, conf = self.model_operator.predict(right_img)
         x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D)
-        cones_msg.x += x
-        cones_msg.y +=  y
-        cones_msg.color += color
+        cones_x += x
+        cones_y +=  y
+        cones_color += color
 
+        cones_msg.x = cones_x
+        cones_msg.y = cones_y
+        cones_msg.color = cones_color
         self.cones_cartesian_pub.publish(cones_msg)
+        publish_perception_visual(self, cones_msg.x, cones_msg.y, cones_msg.color)
+
+        # ----------------------------------------------------------------------------------
 
     def process_pointcloud(self, points, points_homog, camera_matrix, left, h, w):
         """
@@ -140,7 +129,7 @@ class RealsenseCameraOnly(Node):
         camera_matrix: Intrinsic Camera Matrix
         """
         if left:
-            R = self.left_R
+            R = self.left_01R
             T = self.left_T
         else:
             R = self.right_R
@@ -148,14 +137,14 @@ class RealsenseCameraOnly(Node):
 
         RT = np.hstack((R, T.T))
         P = camera_matrix @ RT
-        points2D_homogeneous = P @ points.T
+        points2D_homogeneous = P @ points_homog.T
         points2D = (points2D_homogeneous[:2, :] / points2D_homogeneous[2, :]).T
         inrange = np.where((points2D[:, 0] >= 0) &
                             (points2D[:, 1] >= 0) &
                             (points2D[:, 0] < h - 1) &
                             (points2D[:, 1] < w - 1))
         points2D = points2D[inrange[0]].round().astype('int')
-        points3D = points3D[inrange[0]]
+        points3D = points[inrange[0]]
 
         return points2D, points3D
     
@@ -182,11 +171,21 @@ class RealsenseCameraOnly(Node):
                         x_pos = np.median(points_in_polygon[:, 0])
                         y_pos = np.median(points_in_polygon[:, 1])
                         color_cone = classes[idx]
-                        x.append(x_pos)
-                        y.append(y_pos)
-                        color.append(color_cone)
+                        x.append(float(x_pos))
+                        y.append(float(y_pos))
+                        color.append(int(color_cone))
         chosen_classes = [self.yolo_class_to_feb_class[self.classesToActual[int(color[i])]] for i in range(len(color))]
 
         return x, y, color
     
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = EarlyStageFusionNode()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+if __name__ == '__main__':
+    main()
 

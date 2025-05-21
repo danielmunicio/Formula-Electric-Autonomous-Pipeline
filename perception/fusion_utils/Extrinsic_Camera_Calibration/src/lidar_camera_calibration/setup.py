@@ -26,6 +26,7 @@ setup(
     entry_points={
         'console_scripts': [
             'calibrate_camera_lidar = lidar_camera_calibration.scripts.calibrate_camera_lidar:main',
+            'dual_realsense = lidar_camera_calibration.scripts.dual_camera.py:main',
         ],
     },
 )

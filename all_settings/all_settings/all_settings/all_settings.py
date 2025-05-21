@@ -244,3 +244,35 @@ class CameraOnlySettings(metaclass=Settings):
     dual_camera: bool = False
     logitech_camera: bool = False
     realsense_camera: bool = True
+
+class EarlyStageFusionSettings(metaclass=Settings):
+    yolo_min_confidence: float = 0.75
+
+    left_R = np.array([
+        [ 0.50879621, -0.86062246, -0.0213399 ],
+        [-0.07164532, -0.01762809, -0.99727438],
+        [ 0.85790055,  0.50893833, -0.07062868]
+    ])
+
+    left_T = np.array([[-0.04072098,  0.10118145,  0.1653256 ]])
+
+    right_R = np.array([
+        [ 0.50879621, -0.86062246, -0.0213399 ],
+        [-0.07164532, -0.01762809, -0.99727438],
+        [ 0.85790055,  0.50893833, -0.07062868]
+    ])
+
+    right_T = np.array([[-0.04072098,  0.10118145,  0.1653256 ]])
+
+
+    left_intrinsic = np.array([
+        605.9237060546875, 0.0, 322.1908264160156,
+        0.0, 605.859619140625, 244.85720825195312,
+        0.0, 0.0, 1.0
+    ], dtype=np.float64).reshape(3, 3)
+
+    right_intrinsic = np.array([
+        607.3717041015625, 0.0, 321.06414794921875,
+        0.0, 607.5971069335938, 239.82249450683594,
+        0.0, 0.0, 1.0
+    ], dtype=np.float64).reshape(3, 3)
