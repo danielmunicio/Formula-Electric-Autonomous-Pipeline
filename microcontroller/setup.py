@@ -20,7 +20,7 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'arduino_node = microcontroller.serial_connection:main',
+            'teensy_node = microcontroller.serial_connection:main',
         ],
     },
 )

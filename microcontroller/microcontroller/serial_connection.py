@@ -6,8 +6,7 @@ import serial
 from sensor_msgs.msg import Imu
 from ackermann_msgs.msg import AckermannDriveStamped
 from feb_msgs.msg import State
-from std_msgs.msg import Float64
-
+from std_msgs.msg import Float64MultiArray
 
 class Arduino(Node):
     def __init__(self):
@@ -27,7 +26,7 @@ class Arduino(Node):
             1
         )
         self.wheelspeed_publisher = self.create_publisher(
-            Float64, 
+            Float64MultiArray, 
             '/odometry/wheelspeeds',
             1
         )
@@ -36,9 +35,9 @@ class Arduino(Node):
         self.acceleration = 0
         self.steering_angle = 0 
         self.is_serial_communication_active = True
-        self.serial_port = '/dev/serial/by-id/usb-Arduino__www.arduino.cc__0043_6493433313535110B121-if00'  # Update this with serial port if changes
+        self.serial_port = '/dev/serial/by-id/usb-Teensyduino_USB_Serial_15587230-if00'  # Update this with serial port if changes
         self.baud_rate = 115200
-        self.ser = ser = serial.Serial(self.serial_port, self.baud_rate)
+        self.ser = serial.Serial(self.serial_port, self.baud_rate)
 
         # IMU Publishing Bits and Bobs
         self.orientation_ready = False
@@ -81,39 +80,18 @@ class Arduino(Node):
             # Different possible messages we could recieve over serial
             orientation_pattern = re.compile(r'X Orientation: ([\d.-]+) Y Orientation: ([\d.-]+) Z Orientation: ([\d.-]+)')
             acceleration_pattern = re.compile(r'X Acceleration: ([\d.-]+) Y Acceleration: ([\d.-]+) Z Acceleration: ([\d.-]+)')
-            velocity_pattern = re.compile(r'Velocity: ([\d.-]+)')
+            ticks_pattern = re.compile(r'Left Ticks: (-?\d+)\s*\|\s*Right Ticks: (-?\d+)')
 
-            # Check which match we have
-
-            # Case 1: Orientation Data
-            orientation_match = orientation_pattern.search(str(data))
-            if orientation_match:
-                self.x_orientation = float(orientation_match.group(1))
-                self.y_orientation = float(orientation_match.group(2))
-                self.z_orientation = float(orientation_match.group(3))
-                #print("X Orientation: ", self.x_orientation)
-                self.orientation_ready = True
-
-            # Case 2: Acceleration Data
-            acceleration_match = acceleration_pattern.search(str(data))
-            if acceleration_match:
-                self.x_acceleration = float(acceleration_match.group(1))
-                self.y_acceleration = float(acceleration_match.group(2))
-                self.z_acceleration = float(acceleration_match.group(3))
-                #print("X Accel: ", self.x_acceleration)
-                #print("Y Accel: ", self.y_acceleration)
-                #print("Z Accel: ", self.z_acceleration)
-                self.acceleration_ready = True
 
             # Case 3: Velocity Data
-            velocity_match = velocity_pattern.search(str(data))
+            velocity_match = ticks_pattern.search(str(data))
             if velocity_match: 
-                msg = Float64()
-                if (float(velocity_match.group(1)) < 0 ):
-                    return
-                msg.data = float(velocity_match.group(1))
+                msg = Float64MultiArray()
+                print("LEFT TICKS: ", float(velocity_match.group(1)))
+                print("RIGHT TICKS: ", float(velocity_match.group(2)))
+                msg.data = [float(velocity_match.group(1)), float(velocity_match.group(2))]
                 self.wheelspeed_publisher.publish(msg)
-                #self.get_logger().info(f"Published Wheelspeed data: {msg}")
+                self.get_logger().info(f"Published Wheelspeed data: {msg}")
                 
             if self.orientation_ready is True and self.acceleration_ready is True: 
                 # Publish IMU message
