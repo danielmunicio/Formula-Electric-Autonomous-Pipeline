@@ -172,8 +172,6 @@ def get_dist_angle_classes(self, velodyne, img_msg, model_operator, is_realsense
     h, w = 480, 640
     camera_matrix = np.array(camera_matrix, dtype=np.float64).reshape(3, 3)
     P = camera_matrix @ RT
-    intensities = ros2_numpy.point_cloud2.point_cloud2_to_array(velodyne)['intensity']
-    max_intensity = np.max(intensities)
     points3D = ros2_numpy.point_cloud2.point_cloud2_to_array(velodyne)['xyz']
     points3D = np.array(points3D, dtype=np.float64)
     points3D_homogeneous = np.hstack((points3D[:, :3], np.ones((points3D.shape[0], 1))))
@@ -188,7 +186,6 @@ def get_dist_angle_classes(self, velodyne, img_msg, model_operator, is_realsense
                        (points2D[:, 1] < w - 1))
     points2D = points2D[inrange[0]].round().astype('int')
     points3D = points3D[inrange[0]]
-    intensities = intensities[inrange[0]]
     segmentation_outputs, classes, conf = model_operator.predict(img_msg, CV_BRIDGE)
     if is_realsense:
         print("REALSENSE MODEL", classes)
