@@ -35,24 +35,15 @@ class Arduino(Node):
         self.acceleration = 0
         self.steering_angle = 0 
         self.is_serial_communication_active = True
-        self.serial_port = '/dev/serial/by-id/usb-Teensyduino_USB_Serial_15587230-if00'  # Update this with serial port if changes
+        self.serial_port_teensy = '/dev/serial/by-id/usb-Teensyduino_USB_Serial_15587230-if00'  # Update this with serial port if changes
+        self.serial_port_arduino = '/dev/serial/by-id/usb-Arduino__www.arduino.cc__0043_74132343530351106251-if00'
         self.baud_rate = 115200
-        self.ser = serial.Serial(self.serial_port, self.baud_rate)
+        self.ser_teensy = serial.Serial(self.serial_port, self.baud_rate)
+        self.ser_arduino = serial.Serial(self.serial_port_arduino, self.baud_rate)
 
-        # IMU Publishing Bits and Bobs
-        self.orientation_ready = False
-        self.acceleration_ready = False
-        self.x_orientation = 0.0
-        self.y_orientation = 0.0
-        self.z_orientation = 0.0
-        self.x_acceleration = 0.0
-        self.y_acceleration = 0.0
-        self.z_acceleration = 0.0
-        
         # Create a timer that goes off every 0.001 seconds, and calls self.recieve_serial_values
         # VERY ABITRARILY CREATED, SOMEBODY WRITE THIS BETTER
         self.serial_timer = self.create_timer(0.001, self.recieve_serial_values)
-        print("Microcontroller innit")
 
     def cmd_callback(self, msg: AckermannDriveStamped):
         """ 
@@ -68,48 +59,52 @@ class Arduino(Node):
         print("Motor Float: ", motor_float)
         #self.ser.write(str(motor_str).encode('utf-8'))
         #self.ser.write(motor_str.encode())
-        self.ser.write(bytearray(motor_str, 'ascii'))
+        self.ser_teensy.write(bytearray(motor_str, 'ascii'))
         print("sent message")
         return 
 
     def recieve_serial_values(self):
         #Note: This probably isn't the most time efficient method of doing this, but I just wrote this in a day for push-testing
-        if self.ser.in_waiting > 0: 
+        if self.ser_teensy.in_waiting > 0: 
             data = self.ser.readline()
 
-            # Different possible messages we could recieve over serial
-            orientation_pattern = re.compile(r'X Orientation: ([\d.-]+) Y Orientation: ([\d.-]+) Z Orientation: ([\d.-]+)')
-            acceleration_pattern = re.compile(r'X Acceleration: ([\d.-]+) Y Acceleration: ([\d.-]+) Z Acceleration: ([\d.-]+)')
             ticks_pattern = re.compile(r'Left Ticks: (-?\d+)\s*\|\s*Right Ticks: (-?\d+)')
-
 
             # Case 3: Velocity Data
             velocity_match = ticks_pattern.search(str(data))
             if velocity_match: 
                 msg = Float64MultiArray()
-                print("LEFT TICKS: ", float(velocity_match.group(1)))
-                print("RIGHT TICKS: ", float(velocity_match.group(2)))
                 msg.data = [float(velocity_match.group(1)), float(velocity_match.group(2))]
                 self.wheelspeed_publisher.publish(msg)
-                self.get_logger().info(f"Published Wheelspeed data: {msg}")
-                
-            if self.orientation_ready is True and self.acceleration_ready is True: 
-                # Publish IMU message
+                self.get_logger().info(f"Published Wheelspeed data: {msg.data}")
+
+        if self.ser_arduino.in_waiting > 0:
+            try:
+                data = self.ser_arduino.readline().decode()
+            except:
+                self.get_logger().warning("ARDUINO NODE IS BEING WEIRD")
+                return
+
+            imu_pattern = re.compile(
+                            r'OX:\s*([-\d.]+)\s*OY:\s*([-\d.]+)\s*OZ:\s*([-\d.]+)\s*'
+                            r'AX:\s*([-\d.]+)\s*AY:\s*([-\d.]+)\s*AZ:\s*([-\d.]+)')
+            
+            imu_match = imu_pattern.search(data)
+            if imu_match:
+                ox, oy, oz = map(float, imu_match.group(1, 2, 3))
+                ax, ay, az = map(float, imu_match.group(4, 5, 6))
+
                 imu_msg = Imu()
+                imu_msg.orientation.x = ox
+                imu_msg.orientation.y = oy
+                imu_msg.orientation.z = oz
 
-                # Fill orientation (converting degrees to radians)
-                imu_msg.orientation.x = np.radians(self.x_orientation)
-                imu_msg.orientation.y = np.radians(self.y_orientation)
-                imu_msg.orientation.z = np.radians(self.z_orientation)
+                imu_msg.linear_acceleration.x = ax
+                imu_msg.linear_acceleration.y = ay
+                imu_msg.linear_acceleration.z = az
+                self.imu_publisher.publish(imu_msg)               
+                self.get_logger().info(f"Published IMU data: {imu_msg.orientation.x}")
 
-                # Fill linear acceleration
-                imu_msg.linear_acceleration.x = self.x_acceleration
-                imu_msg.linear_acceleration.y = self.y_acceleration
-                imu_msg.linear_acceleration.z = self.z_acceleration
-                imu_msg.header.stamp = self.get_clock().now().to_msg()
-                self.imu_publisher.publish(imu_msg)
-                #self.get_logger().info(f"Published IMU data: {imu_msg}")
-    
 def main(args=None):
     rclpy.init(args=args)
     arduino_node = Arduino()

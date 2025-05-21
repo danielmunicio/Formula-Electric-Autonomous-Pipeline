@@ -1,0 +1,103 @@
+import rclpy
+import numpy as np
+import re
+from rclpy.node import Node
+import serial
+from sensor_msgs.msg import Imu
+from ackermann_msgs.msg import AckermannDriveStamped
+from feb_msgs.msg import State
+from std_msgs.msg import Float64MultiArray
+
+class Arduino(Node):
+    def __init__(self):
+        super().__init__('arduino_connection_node')
+
+        self.control_subscriber = self.create_subscription(
+            AckermannDriveStamped,
+            '/cmd',
+            self.cmd_callback,
+            1
+        )
+
+        # IMU Data Publisher
+        self.imu_publisher = self.create_publisher(
+            Imu,
+            '/imu',
+            1
+        )
+        self.wheelspeed_publisher = self.create_publisher(
+            Float64MultiArray, 
+            '/odometry/wheelspeeds',
+            1
+        )
+        
+        # Initialize controls
+        self.acceleration = 0
+        self.steering_angle = 0 
+        self.is_serial_communication_active = True
+        self.serial_port = '/dev/serial/by-id/usb-Teensyduino_USB_Serial_15587230-if00'  # Update this with serial port if changes
+        self.baud_rate = 115200
+        self.ser = serial.Serial(self.serial_port, self.baud_rate)
+
+        # IMU Publishing Bits and Bobs
+        self.orientation_ready = False
+        self.acceleration_ready = False
+        self.x_orientation = 0.0
+        self.y_orientation = 0.0
+        self.z_orientation = 0.0
+        self.x_acceleration = 0.0
+        self.y_acceleration = 0.0
+        self.z_acceleration = 0.0
+        
+        # Create a timer that goes off every 0.001 seconds, and calls self.recieve_serial_values
+        # VERY ABITRARILY CREATED, SOMEBODY WRITE THIS BETTER
+        self.serial_timer = self.create_timer(0.001, self.recieve_serial_values)
+        print("Microcontroller innit")
+
+    def cmd_callback(self, msg: AckermannDriveStamped):
+        """ 
+        Callback function that should recieve car commands from MPC.
+        Sends the acceleration and steering values to the arduino through Serial.
+        """
+        steering_value = msg.drive.steering_angle
+        print("recieved message: ", steering_value)
+        #Convert the steering value to what the motor has to rotate
+        motor_value = -1 * np.round(np.clip(steering_value * 4.615, (-2 *np.pi), (2 * np.pi)), 2)
+        motor_str = str(motor_value) + '\n'
+        motor_float = float(motor_str)
+        print("Motor Float: ", motor_float)
+        #self.ser.write(str(motor_str).encode('utf-8'))
+        #self.ser.write(motor_str.encode())
+        self.ser.write(bytearray(motor_str, 'ascii'))
+        print("sent message")
+        return 
+
+    def recieve_serial_values(self):
+        #Note: This probably isn't the most time efficient method of doing this, but I just wrote this in a day for push-testing
+        if self.ser.in_waiting > 0: 
+            data = self.ser.readline()
+
+            # Different possible messages we could recieve over serial
+            orientation_pattern = re.compile(r'X Orientation: ([\d.-]+) Y Orientation: ([\d.-]+) Z Orientation: ([\d.-]+)')
+            acceleration_pattern = re.compile(r'X Acceleration: ([\d.-]+) Y Acceleration: ([\d.-]+) Z Acceleration: ([\d.-]+)')
+            ticks_pattern = re.compile(r'Left Ticks: (-?\d+)\s*\|\s*Right Ticks: (-?\d+)')
+
+
+            # Case 3: Velocity Data
+            velocity_match = ticks_pattern.search(str(data))
+            if velocity_match: 
+                msg = Float64MultiArray()
+                print("LEFT TICKS: ", float(velocity_match.group(1)))
+                print("RIGHT TICKS: ", float(velocity_match.group(2)))
+                msg.data = [float(velocity_match.group(1)), float(velocity_match.group(2))]
+                self.wheelspeed_publisher.publish(msg)
+    
+def main(args=None):
+    rclpy.init(args=args)
+    arduino_node = Arduino()
+    rclpy.spin(arduino_node)
+    rclpy.shutdown()
+
+if __name__ == '__main__':
+    main()
+    
