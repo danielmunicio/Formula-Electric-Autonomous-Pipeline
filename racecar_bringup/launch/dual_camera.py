@@ -28,7 +28,7 @@ def generate_launch_description():
             arguments=['-d', rviz_config]
         ),
 
-        # RealSense IMU camera node
+        # RealSense IMU camera node (D435i)
         Node(
             package='realsense2_camera',
             executable='realsense2_camera_node',
@@ -43,6 +43,12 @@ def generate_launch_description():
                 'align_depth.enable': True,
                 'gyro_fps': 200,
                 'accel_fps': 200,
+                'color_width': 640,
+                'color_height': 480,
+                'color_fps': 30,
+                'depth_width': 640,
+                'depth_height': 480,
+                'depth_fps': 30,
                 'serial_no': '344422072170',
             }]
         ),
