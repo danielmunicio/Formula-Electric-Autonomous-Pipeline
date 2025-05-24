@@ -176,8 +176,6 @@ def get_dist_angle_classes(self, velodyne, img_msg, model_operator, is_realsense
     points3D = np.array(points3D, dtype=np.float64)
     points3D_homogeneous = np.hstack((points3D[:, :3], np.ones((points3D.shape[0], 1))))
     points2D_homogeneous = P @ points3D_homogeneous.T
-    points3D_homogeneous = np.hstack((points3D[:, :3], np.ones((points3D.shape[0], 1))))
-    points2D_homogeneous = P @ points3D_homogeneous.T
     points2D = points2D_homogeneous[:2, :] / points2D_homogeneous[2, :]
     points2D = points2D.T
     inrange = np.where((points2D[:, 0] >= 0) &

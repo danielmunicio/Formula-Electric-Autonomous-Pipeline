@@ -100,7 +100,7 @@ class GraphSLAMSolverSettings(metaclass=Settings):
     # initial_cols: int = int(1e4)
     # local_radius: int = int(1e5)
     dclip: dict = {1: 0.5, 2: 0.5, 3: 10.0} # keys are color values
-    # max_landmark_distance: float = 1.0
+    max_landmark_distance: float = 1.5
     dx_weight: float = 1.0
     z_weight: float = 5.0
 
@@ -114,7 +114,7 @@ class GraphSLAMSettings(metaclass=Settings):
     using_wheelspeeds: bool = True
 
     # Simulator Based Settings
-    using_simulator: bool = True
+    using_simulator: bool = False
     # Whether or not to use ground truth (perfectly accurate) measurements or not 
     using_ground_truth_cones: bool = True
     using_ground_truth_wheelspeeds: bool = True # Whether or not to use the perfect wheel speeds
@@ -249,12 +249,12 @@ class EarlyStageFusionSettings(metaclass=Settings):
     yolo_min_confidence: float = 0.75
 
     left_R = np.array([
-        [ 0.50879621, -0.86062246, -0.0213399 ],
+        [ 0.50879621, -0.86062246, -0.0213399],
         [-0.07164532, -0.01762809, -0.99727438],
         [ 0.85790055,  0.50893833, -0.07062868]
     ])
 
-    left_T = np.array([[-0.04072098,  0.10118145,  0.1653256 ]])
+    left_T = np.array([[-0.04072098,  0.10118145,  0.1653256]])
 
     right_R = np.array([
         [-0.47551459, -0.87947306, -0.02032288],

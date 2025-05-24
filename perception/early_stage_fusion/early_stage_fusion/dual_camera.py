@@ -58,7 +58,10 @@ class EarlyStageFusionNode(Node):
 
     def realsense_right_callback(self, msg):
         self.realsense_right_image_msg = msg
+        if self.realsense_left_image_msg is not None and self.realsense_right_image_msg is not None:
+            self.process()
 
+       
     def lidar_callback(self, msg):
         self.lidar_msg = msg
         if self.realsense_left_image_msg is not None and self.realsense_right_image_msg is not None:
@@ -77,6 +80,7 @@ class EarlyStageFusionNode(Node):
         # Flip left image over
         left_img = self.bridge.imgmsg_to_cv2(self.realsense_left_image_msg, 'bgr8')
         left_img = cv2.flip(left_img, -1)
+        left_img = cv2.resize(left_img, (640, 480))
         right_img = self.bridge.imgmsg_to_cv2(self.realsense_right_image_msg, 'bgr8')
         # ------------------------------------------------------------------------------
 
@@ -97,10 +101,13 @@ class EarlyStageFusionNode(Node):
         cones_y = []
         cones_color = []
         segmentation_outputs, classes, conf = self.model_operator.predict(left_img)
+        print("LEFT POINTS 2D: ", len(left_points2D))
+        print("LEFT POINTS 3D: ", len(left_points3D))
+        #x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D, left_img)
         x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D)
-        # cones_x += x
-        # cones_y += y
-        # cones_color += color
+        cones_x += x
+        cones_y += y
+        cones_color += color
         
         # Now do Right Image
         segmentation_outputs, classes, conf = self.model_operator.predict(right_img)
@@ -117,7 +124,7 @@ class EarlyStageFusionNode(Node):
 
         # ----------------------------------------------------------------------------------
 
-    def process_pointcloud(self, points, points_homog, camera_matrix, left, h, w):
+    def process_pointcloud(self, points3D, points3D_homog, camera_matrix, left, h, w):
         """
         Takes pointcloud and rotates it and translates it to fit either the left or right camera
         Args:
@@ -136,14 +143,14 @@ class EarlyStageFusionNode(Node):
 
         RT = np.hstack((R, T.T))
         P = camera_matrix @ RT
-        points2D_homogeneous = P @ points_homog.T
+        points2D_homogeneous = P @ points3D_homog.T
         points2D = (points2D_homogeneous[:2, :] / points2D_homogeneous[2, :]).T
         inrange = np.where((points2D[:, 0] >= 0) &
                             (points2D[:, 1] >= 0) &
                             (points2D[:, 0] < h - 1) &
                             (points2D[:, 1] < w - 1))
         points2D = points2D[inrange[0]].round().astype('int')
-        points3D = points[inrange[0]]
+        points3D = points3D[inrange[0]]
 
         return points2D, points3D
     
@@ -211,9 +218,13 @@ class EarlyStageFusionNode(Node):
                     points_in_polygon = points3D[in_polygon]
                     matched_points2D = points2D[in_polygon]
 
-                    # Draw matching points
+                    # Draw the entire 2D pointcloud in green for sanity check
+                    #for pt in points2D:
+                        #cv2.circle(vis_image, (int(pt[0]), int(pt[1])), radius=2, color=(0, 255, 0), thickness=-1)
+
+                    # Optionally: Draw matched points differently (for clarity)
                     for pt in matched_points2D:
-                        cv2.circle(vis_image, (int(pt[0]), int(pt[1])), radius=3, color=(0, 255, 0), thickness=-1)
+                        cv2.circle(vis_image, (int(pt[0]), int(pt[1])), radius=3, color=(0, 0, 255), thickness=-1)
 
                     # Optionally: Draw the centroid
                     centroid_int = tuple(np.round(centroid).astype(int))
@@ -236,8 +247,7 @@ class EarlyStageFusionNode(Node):
         chosen_classes = [self.yolo_class_to_feb_class[self.classesToActual[int(color[i])]] for i in range(len(color))]
 
         return x, y, color
-
-    
+   
 def main(args=None):
     rclpy.init(args=args)
     node = EarlyStageFusionNode()

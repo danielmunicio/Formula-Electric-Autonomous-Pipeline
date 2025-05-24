@@ -237,8 +237,10 @@ class GraphSLAM_Global(Node):
 
         else: 
             # Convert cone lists to (N, 3) matrix: each row is [x, y, color]
-            cone_matrix = np.array([cones.x, cones.y, cones.color]).T
-
+            # NOTE: Blue is 3, yellow is 1 in cones.color, want it so blue is 2, yellow is 1
+            mapped_colors = np.where(cones.color == 3, 2, cones.color)
+            cone_matrix = np.array([cones.x, cones.y, mapped_colors]).T
+            print("CONE MATRIX: ", cone_matrix)
             # 2D rotation matrix using car's heading
             R = np.array([
                 [np.cos(self.currentstate.heading), -np.sin(self.currentstate.heading)],
@@ -284,12 +286,14 @@ class GraphSLAM_Global(Node):
         x_guess = np.array(x_guess)
         lm_guess = np.array(lm_guess)
         
-        left_cones = lm_guess[np.round(lm_guess[:,2]) == 2][:,:2] # blue
+        left_cones = lm_guess[np.round(lm_guess[:,2]) == 3][:,:2] # blue
         right_cones = lm_guess[np.round(lm_guess[:,2]) == 1][:,:2] # yellow
 
         #filter local conesfor sim & publihs in local_map_pub
 
-        local_left, local_right = self.localCones(self.local_radius, left_cones, right_cones)
+        #local_left, local_right = self.localCones(self.local_radius, left_cones, right_cones)
+        local_left = left_cones
+        local_right = right_cones
         if (len(np.array(local_left)) == 0 or len(np.array(local_right)) == 0):
             return
         #update map message with new map data 
@@ -320,12 +324,6 @@ class GraphSLAM_Global(Node):
             position_guess.header.stamp = self.get_clock().now().to_msg()
             self.positionguess.publish(position_guess)   
 
-            # Publish SLAM Map visual
-            blue_array = np.array([2 for i in range(len(lm_guess[:,2]))])
-            left_cones = lm_guess[np.round(lm_guess[:,2]) == 2][:,:2] # blue
-            right_cones = lm_guess[np.round(lm_guess[:,2]) == 1][:,:2] # yellow
-            print(self.slam.color.shape, self.slam.lhat.shape, left_cones.shape, right_cones.shape, lm_guess, cartesian_cones)
-            total_cones = np.vstack((left_cones,right_cones))
             cones_msg = PointCloud()
             cones_to_send = []
             for cone in lm_guess: 
