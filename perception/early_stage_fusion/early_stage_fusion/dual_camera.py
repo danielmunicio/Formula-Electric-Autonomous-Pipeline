@@ -41,6 +41,7 @@ class EarlyStageFusionNode(Node):
         self.camera_info_msg = None
         self.realsense_left_image_msg = None
         self.realsense_right_image_msg = None
+        self.lidar_msg = None
 
         self.classesToActual = {0: 0, 1: 1, 2: 7, 3: 8, 4: 9}
         self.yolo_class_to_feb_class = {8: 2, 1: 1, 0: 0, 7: 0, 9: 0}
@@ -53,68 +54,86 @@ class EarlyStageFusionNode(Node):
 
         self.get_logger().info('Successfully Initialized Early State Fusion')
 
+        self.last_left_time = None
+        self.last_right_time = None
+        self.last_lidar_time = None
+
     def realsense_left_callback(self, msg):
         self.realsense_left_image_msg = msg
+        self.last_left_time = perf_counter()
+        if self.realsense_right_image_msg is not None and self.lidar_msg is not None and self.last_lidar_time is not None:
+            if np.abs(self.last_left_time - self.last_lidar_time) < settings.max_dt: 
+                self.process(left=True)
 
     def realsense_right_callback(self, msg):
         self.realsense_right_image_msg = msg
-        if self.realsense_left_image_msg is not None and self.realsense_right_image_msg is not None:
-            self.process()
-
+        self.last_right_time = perf_counter()
+        if self.realsense_left_image_msg is not None and self.lidar_msg is not None and self.last_lidar_time is not None:
+            if np.abs(self.last_lidar_time - self.last_right_time) < settings.max_dt:
+                self.process(left=False)
        
     def lidar_callback(self, msg):
         self.lidar_msg = msg
-        if self.realsense_left_image_msg is not None and self.realsense_right_image_msg is not None:
-            self.process()
+        if self.realsense_left_image_msg is not None and self.realsense_right_image_msg is not None and self.last_lidar_time is not None:
+            if np.abs(self.last_lidar_time - self.last_right_time) < settings.max_dt:
+                self.process(left=False)
+            if np.abs(self.last_lidar_time - self.last_left_time) < settings.max_dt:
+                self.process(left=True)
+            
+        self.last_lidar_time = perf_counter()
 
 
-
-    def process(self):
+    def process(self, left):
+        h, w = 480, 640
 
         # Processing Images 
         # -----------------------------------------------------------------------------
-        h, w = 480, 640
-        left_camera_matrix = settings.left_intrinsic
-        right_camera_matrix = settings.right_intrinsic
+        if left:
+            left_camera_matrix = settings.left_intrinsic
 
-        # Flip left image over
-        left_img = self.bridge.imgmsg_to_cv2(self.realsense_left_image_msg, 'bgr8')
-        left_img = cv2.flip(left_img, -1)
-        left_img = cv2.resize(left_img, (640, 480))
-        right_img = self.bridge.imgmsg_to_cv2(self.realsense_right_image_msg, 'bgr8')
+            # Flip left image over
+            left_img = self.bridge.imgmsg_to_cv2(self.realsense_left_image_msg, 'bgr8')
+            left_img = cv2.flip(left_img, -1)
+            left_img = cv2.resize(left_img, (640, 480))
+
+        else: 
+            right_img = self.bridge.imgmsg_to_cv2(self.realsense_right_image_msg, 'bgr8')
+            right_camera_matrix = settings.right_intrinsic
         # ------------------------------------------------------------------------------
 
         # Processing PointCloud 
         # ------------------------------------------------------------------------------
         points3D = ros2_numpy.point_cloud2.point_cloud2_to_array(self.lidar_msg)['xyz'].astype(np.float64)
         points3D_homogeneous = np.hstack((points3D[:, :3], np.ones((points3D.shape[0], 1))))
-        left_points2D, left_points3D = self.process_pointcloud(points3D, points3D_homogeneous, left_camera_matrix, left=True, h=h, w=w)
-        right_points2D, right_points3D = self.process_pointcloud(points3D, points3D_homogeneous, right_camera_matrix, left=False, h=h, w=w)
+
+        if left: 
+            left_points2D, left_points3D = self.process_pointcloud(points3D, points3D_homogeneous, left_camera_matrix, left=True, h=h, w=w)
+        else:
+            right_points2D, right_points3D = self.process_pointcloud(points3D, points3D_homogeneous, right_camera_matrix, left=False, h=h, w=w)
         
         # ------------------------------------------------------------------------------
 
         # Get Distances
         # --------------------------------------------------------------------------------
         cones_msg = ConesCartesian()
-        # Do Left Image
         cones_x = []
         cones_y = []
         cones_color = []
-        segmentation_outputs, classes, conf = self.model_operator.predict(left_img)
-        print("LEFT POINTS 2D: ", len(left_points2D))
-        print("LEFT POINTS 3D: ", len(left_points3D))
-        #x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D, left_img)
-        x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D)
-        cones_x += x
-        cones_y += y
-        cones_color += color
-        
-        # Now do Right Image
-        segmentation_outputs, classes, conf = self.model_operator.predict(right_img)
-        x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D)
-        cones_x += x
-        cones_y +=  y
-        cones_color += color
+
+        if left:
+            segmentation_outputs, classes, conf = self.model_operator.predict(left_img)
+            #x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D, left_img)
+            x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D)
+            cones_x += x
+            cones_y += y
+            cones_color += color
+        else:
+            # Now do Right Image
+            segmentation_outputs, classes, conf = self.model_operator.predict(right_img)
+            x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D)
+            cones_x += x
+            cones_y +=  y
+            cones_color += color
 
         cones_msg.x = cones_x
         cones_msg.y = cones_y

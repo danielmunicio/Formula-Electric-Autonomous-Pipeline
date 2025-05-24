@@ -102,7 +102,7 @@ class GraphSLAMSolverSettings(metaclass=Settings):
     dclip: dict = {1: 0.5, 2: 0.5, 3: 10.0} # keys are color values
     max_landmark_distance: float = 1.5
     dx_weight: float = 1.0
-    z_weight: float = 5.0
+    z_weight: float = 2.0
 
 class GraphSLAMSettings(metaclass=Settings):
     publish_to_rviz: bool = True
@@ -275,3 +275,6 @@ class EarlyStageFusionSettings(metaclass=Settings):
         0.0, 607.5971069335938, 239.82249450683594,
         0.0, 0.0, 1.0
     ], dtype=np.float64).reshape(3, 3)
+
+    # maximum time difference allowed between lidar pointcloud message sand camera image message
+    max_dt: float = 0.1
