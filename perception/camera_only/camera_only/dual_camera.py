@@ -11,27 +11,14 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, CameraInfo, PointCloud2, PointCloud
 from cv_bridge import CvBridge, CvBridgeError
-from transforms3d.euler import mat2euler
-from .file_operations import FileOperations
-from .model_operations import ModelOperations
 from feb_msgs.msg import Cones, ConesCartesian
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
-import tf2_ros
-import tf2_geometry_msgs
 import ros2_numpy
-import image_geometry
 
 from .visual_debugging import publish_perception_visual
+from .model_operations import ModelOperations
 from all_settings.all_settings import CameraOnlySettings as settings
 from all_settings.all_settings import EarlyStageFusionSettings as intrinsics
-
-# Global variables
-FIRST_TIME = True
-CV_BRIDGE = CvBridge()
-CAMERA_MODEL = image_geometry.PinholeCameraModel()
-
-# Global paths
-
 
 class DualCamera(Node):
     def __init__(self):
