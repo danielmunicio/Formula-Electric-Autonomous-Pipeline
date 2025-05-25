@@ -3,12 +3,15 @@ from rclpy.node import Node
 
 from all_settings.all_settings import CameraOnlySettings as settings
 from .realsense_camera_only import RealsenseCameraOnly 
-from .depth_anything_camera_only import DepthAnythingCameraOnly
+from .dual_camera import DualCamera
 
 def main(args=None):
     rclpy.init(args=args)
     if settings.dual_camera: 
-        # I didnt code this yet
+        node = DualCamera()
+        rclpy.spin(node)
+        node.destroy_node()
+        rclpy.shutdown()
         pass
     elif settings.logitech_camera:
         node = DepthAnythingCameraOnly()

@@ -241,9 +241,9 @@ class CameraOnlySettings(metaclass=Settings):
     yolo_minimum_confidence: float = 0.7
 
     # Camera setup settings
-    dual_camera: bool = False
+    dual_camera: bool = True
     logitech_camera: bool = False
-    realsense_camera: bool = True
+    realsense_camera: bool = False
 
 class EarlyStageFusionSettings(metaclass=Settings):
     yolo_min_confidence: float = 0.75

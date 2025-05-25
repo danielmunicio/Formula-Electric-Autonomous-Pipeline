@@ -4,7 +4,7 @@ import cv2
 
 class ModelOperations:
 
-    def __init__(self, root_dir):
+    def __init__(self):
         self.model_path = '/home/daniel/segment_bounding_box_cones.pt'
         #print(self.model_path)
         # self.model_path = "/home/daniel/testing_model_new.pt"
