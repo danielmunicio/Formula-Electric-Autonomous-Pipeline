@@ -100,9 +100,9 @@ class GraphSLAMSolverSettings(metaclass=Settings):
     # initial_cols: int = int(1e4)
     # local_radius: int = int(1e5)
     dclip: dict = {1: 0.5, 2: 0.5, 3: 10.0} # keys are color values
-    max_landmark_distance: float = 1.5
+    max_landmark_distance: float = 0.8
     dx_weight: float = 1.0
-    z_weight: float = 2.0
+    z_weight: float = 1.0
 
 class GraphSLAMSettings(metaclass=Settings):
     publish_to_rviz: bool = True
