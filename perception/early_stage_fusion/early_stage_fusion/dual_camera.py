@@ -20,6 +20,7 @@ from .model_operations import ModelOperations
 from .visual_debugging import publish_perception_visual
 
 # Global paths
+
 UTILITIES_PATH = '/home/daniel/feb-system-integration/sensor_fusion/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities'
 
 
@@ -31,13 +32,16 @@ class EarlyStageFusionNode(Node):
         realsense_right_camera_topic = '/camera/realsense2/color/image_raw'
         lidar_topic = 'rslidar_points'
 
+        # Subscribers
         self.image_sub_realsense_left = self.create_subscription(Image, realsense_left_camera_topic, self.realsense_left_callback, qos_profile_sensor_data)
         self.image_sub_realsense_right = self.create_subscription(Image, realsense_right_camera_topic, self.realsense_right_callback, qos_profile_sensor_data)
         self.velodyne_sub = self.create_subscription(PointCloud2, lidar_topic, self.lidar_callback, qos_profile_sensor_data)
 
+        # Publishers
         self.cones_cartesian_pub = self.create_publisher(ConesCartesian, '/perception_cones', 1)
         self.perception_visual_pub = self.create_publisher(PointCloud, '/perception_cones_viz', 1)
 
+        # Initialize msg variables
         self.camera_info_msg = None
         self.realsense_left_image_msg = None
         self.realsense_right_image_msg = None
@@ -84,6 +88,7 @@ class EarlyStageFusionNode(Node):
 
 
     def process(self, left):
+        start_time = perf_counter()
         h, w = 480, 640
 
         # Processing Images 
@@ -138,6 +143,11 @@ class EarlyStageFusionNode(Node):
         cones_msg.x = cones_x
         cones_msg.y = cones_y
         cones_msg.color = cones_color
+        cones_msg.header.stamp = self.get_clock().now().to_msg()
+        end_time = perf_counter()
+        cones_msg.eval_time = end_time - start_time
+        self.get_logger().info(f'Processing Time: {cones_msg.eval_time:.3f} seconds')
+        self.get_logger().info(f'Perception Timestamp: {cones_msg.header.stamp}')
         self.cones_cartesian_pub.publish(cones_msg)
         publish_perception_visual(self, cones_msg.x, cones_msg.y, cones_msg.color)
 
