@@ -56,15 +56,15 @@ def start_keyboard_handler():
     keyboard_t.daemon = True
     keyboard_t.start()
 
-class Calibrate(Node):
+class CalibrateNode(Node):
     def __init__(self, camera_info, image_color, velodyne_points, calibrate_mode=True, camera_lidar=None, project_mode=False, display_projection = True, realsense = False, combined = False):
         super().__init__('calibrate_camera_lidar')
-        logitech_camera_topic = '/camera/camera1/color/image_raw'
-        realsense_camera_topic = '/camera/camera2/color/image_raw'
+        logitech_camera_topic = '/camera/realsense_imu/color/image_raw'
+        realsense_camera_topic = '/camera/realsense2/color/image_raw'
         self.project_mode = project_mode
         self.camera_lidar = camera_lidar
         self.info_sub = self.create_subscription(CameraInfo, camera_info, self.camera_info_callback, qos_profile_sensor_data)
-        if combined:
+        if True:
             self.image_sub_logitech = self.create_subscription(Image, logitech_camera_topic, self.logitech_callback, qos_profile_sensor_data)
             self.image_sub_realsense = self.create_subscription(Image, realsense_camera_topic, self.realsense_callback, qos_profile_sensor_data)
         else:
@@ -86,7 +86,7 @@ class Calibrate(Node):
         self.display_projection = display_projection
         self.realsense = realsense
         self.combined = combined
-        self.model_operator = ModelOperations(UTILITIES_PATH)
+        print('initialized')
 
     def camera_info_callback(self, msg):
         #self.camera_info_msg = msg
@@ -102,18 +102,23 @@ class Calibrate(Node):
         self.logitech_image_time_recieved = time.perf_counter()
         self.process(False) 
 
-    def image_callback(self, msg):
-        self.image_msg = msg
-        self.process(False)
+    # def image_callback(self, msg):
+    #     self.image_msg = msg
+    #     self.process(False)
 
     def velodyne_callback(self, msg):
         self.velodyne_msg = msg
         self.lidar_time_recieved = time.perf_counter()
 
     def process(self, is_realsense):
+        print('hit process')
         global FIRST_TIME, PAUSE, TF_BUFFER, TF_LISTENER, CAMERA_MODEL
+        #print("image: ", self.image_msg)
+        #print("other image: ", self.realsense_image_msg)
+        #print("velo: ", self.velodyne_msg)
         self.camera_info_msg = CameraInfo()
-        if self.camera_info_msg and (self.image_msg or self.realsense_image_msg) and self.velodyne_msg:
+        if ((self.logitech_image_msg or self.realsense_image_msg) and self.velodyne_msg):
+            print('hit here')
             if FIRST_TIME:
                 FIRST_TIME = False
                 # Setup camera model
@@ -132,13 +137,15 @@ class Calibrate(Node):
                 self.get_logger().info('Setting up static transform listener')
                 TF_BUFFER = tf2_ros.Buffer()
                 TF_LISTENER = tf2_ros.TransformListener(TF_BUFFER, self)
-                self.R, self.T = FileOperations.get_extrinsic_parameters(UTILITIES_PATH)
-            if self.calibrate_mode and self.project_mode:
+                #self.R, self.T = FileOperations.get_extrinsic_parameters(UTILITIES_PATH)
+            if self.calibrate_mode:
+                print('why')
                 Calibrate.calibrate()
             else:
                 # Create GUI processes
+                print('else')
                 now = self.get_clock().now().seconds_nanoseconds()[0]
-                img_p = multiprocessing.Process(target=SelectPoints.extract_points_2D, args=[self.image_msg, now])
+                img_p = multiprocessing.Process(target=SelectPoints.extract_points_2D, args=[self.logitech_image_msg, now])
                 img_p.start()
                 img_p.join()
 
@@ -161,7 +168,8 @@ class SelectPoints:
             print(e)
             return
 
-        img = cv2.rotate(img, cv2.ROTATE_180)
+        #img = cv2.rotate(img, cv2.ROTATE_180)
+        img = cv2.flip(img, -1)
         # Rectify image
         if rectify: CAMERA_MODEL.rectifyImage(img, img)
         disp = cv2.cvtColor(img.copy(), cv2.COLOR_BGR2RGB)
@@ -215,6 +223,8 @@ class Calibrate:
     def calibrate():
         points2D = FileOperations.get_camera_extrinsic_calibration_data(UTILITIES_PATH)
         points3D = FileOperations.get_lidar_extrinsic_calibration_data(UTILITIES_PATH)
+        print("points2d length: ", points2D.shape[0])
+        print('points3d length: ', points3D.shape[0])
         assert points2D.shape[0] == points3D.shape[0], "Number of 2D and 3D points must be the same"
         assert points2D.shape[0] >= 4, "At least 4 points are required"
         assert points2D.shape[1] == 2, "points2D should be of shape (N, 2)"
@@ -261,7 +271,7 @@ class Calibrate:
         rotation_matrix = cv2.Rodrigues(rotation_vector)[0]
         
         # Save extrinsics
-        CUR_PATH = "/home/daniel/feb-system-integration/sensor_fusion/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities/realsense_new_extrinsics.npz"
+        CUR_PATH = '/home/daniel/Formula_Electric_Berkeley/feb-system-integration/perception/fusion_utils/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities/realsense_new_extrinsics.npz'
         np.savez(CUR_PATH, R=rotation_matrix, T=translation_vector.T)
 
         print('Rotation Matrix:', rotation_matrix)
@@ -301,7 +311,7 @@ def main(args=None):
 
 
     # Initialize the node with the (now guaranteed) variables
-    node = Calibrate(camera_info, image_color, velodyne_points, calibrate_mode, camera_lidar, project_mode, display_projection, realsense, combined)
+    node = CalibrateNode(camera_info, image_color, velodyne_points, calibrate_mode, camera_lidar, project_mode, display_projection, realsense, combined)
     rclpy.spin(node)
     node.destroy_node()
     rclpy.shutdown()

@@ -93,7 +93,9 @@ class EarlyStageFusionNode(Node):
 
             # Flip left image over
             left_img = self.bridge.imgmsg_to_cv2(self.realsense_left_image_msg, 'bgr8')
-            left_img = cv2.flip(left_img, -1)
+            #left_img = cv2.flip(left_img, -1)
+            #left_img = cv2.rotate(left_img, cv2.ROTATE_180)
+            print("rotated")
             left_img = cv2.resize(left_img, (640, 480))
 
         else: 
