@@ -127,7 +127,7 @@ class EarlyStageFusionNode(Node):
         if left:
             segmentation_outputs, classes, conf = self.model_operator.predict(left_img)
             #x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D, left_img)
-            print("classes: ", classes)
+            #print("classes: ", classes)
             x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D)
             cones_x += x
             cones_y += y
@@ -135,7 +135,8 @@ class EarlyStageFusionNode(Node):
         else:
             # Now do Right Image
             segmentation_outputs, classes, conf = self.model_operator.predict(right_img)
-            x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D)
+            x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D, right_img)
+            #x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D)
             cones_x += x
             cones_y +=  y
             cones_color += color
@@ -149,15 +150,6 @@ class EarlyStageFusionNode(Node):
         # ----------------------------------------------------------------------------------
 
     def process_pointcloud(self, points3D, points3D_homog, camera_matrix, left, h, w):
-        """
-        Takes pointcloud and rotates it and translates it to fit either the left or right camera
-        Args:
-        points: 3D points array
-        points_homog, 3D homogenous points
-        left: bool of True if left, False if right
-        h, w: height and width of camera frame in pixels
-        camera_matrix: Intrinsic Camera Matrix
-        """
         if left:
             R = self.left_R
             T = self.left_T
@@ -170,14 +162,15 @@ class EarlyStageFusionNode(Node):
         points2D_homogeneous = P @ points3D_homog.T
         points2D = (points2D_homogeneous[:2, :] / points2D_homogeneous[2, :]).T
         inrange = np.where((points2D[:, 0] >= 0) &
-                            (points2D[:, 1] >= 0) &
-                            (points2D[:, 0] < h - 1) &
-                            (points2D[:, 1] < w - 1))
+                        (points2D[:, 1] >= 0) &
+                        (points2D[:, 0] < w - 1) &
+                        (points2D[:, 1] < h - 1))
+
         points2D = points2D[inrange[0]].round().astype('int')
         points3D = points3D[inrange[0]]
 
         return points2D, points3D
-    
+
     def get_distances(self, segmentation_outputs, classes, conf, h, w, points2D, points3D):
         # Array of x y cone
         x = []
@@ -186,7 +179,6 @@ class EarlyStageFusionNode(Node):
 
         for idx, segmentation_output in enumerate(segmentation_outputs):
             if conf[idx] > settings.yolo_min_confidence:
-                print("waaa")
                 mask = np.zeros((h, w), dtype=np.uint8)
                 if len(segmentation_output) != 0:
                     vertices = np.array(segmentation_output, np.int32)
@@ -201,7 +193,7 @@ class EarlyStageFusionNode(Node):
                     points_in_polygon = points3D[in_polygon]
                     print("Points in polygon: ", points_in_polygon)
                     if len(points_in_polygon > 200):
-                        if np.std(points_in_polygon[:, 0]) < 0.7 or np.std(points_in_polygon[:, 1] < 0.7):
+                        if True: #np.std(points_in_polygon[:, 0]) < 0.7 or np.std(points_in_polygon[:, 1] < 0.7):
                             print("X STD: ", np.std(points_in_polygon[:, 0]))
                             print("Y STD: ", np.std(points_in_polygon[:, 1]))
                             x_pos = np.median(points_in_polygon[:, 0])
@@ -275,11 +267,14 @@ class EarlyStageFusionNode(Node):
                         x.append(float(x_pos))
                         y.append(float(y_pos))
                         color.append(int(color_cone))
+                        print("X: ", x_pos)
+                        print("Y: ", y_pos)
 
         chosen_classes = [self.yolo_class_to_feb_class[self.classesToActual[int(color[i])]] for i in range(len(color))]
 
         return x, y, color
-   
+
+
 def main(args=None):
     rclpy.init(args=args)
     node = EarlyStageFusionNode()
