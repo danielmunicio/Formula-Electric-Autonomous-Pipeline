@@ -6,9 +6,9 @@ import re
 class FileOperations:
 
     def get_intrinsic_parameters(UTILITIES_PATH, realsenseCamera):
-        file_path = '/home/daniel/Formula_Electric_Berkeley/feb-system-integration/sensor_fusion/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities/logitech_intrinsic_parameters.txt' 
+        file_path = '/home/daniel/Formula_Electric_Berkeley/feb-system-integration/perception/fusion_utils/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities/new_realsense_intrinsic_parameters.txt' 
         if realsenseCamera:
-            file_path = '/home/daniel/Formula_Electric_Berkeley/feb-system-integration/sensor_fusion/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities/realsense_intrinsic_parameters.txt'
+                file_path = '/home/daniel/Formula_Electric_Berkeley/feb-system-integration/perception/fusion_utils/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities/old_realsense_intrinsic_parameters.txt'
         with open(os.path.join(UTILITIES_PATH, file_path), 'r') as file:
             lines = file.readlines()
         heightWidth = lines[0].strip().split(', ')
@@ -16,7 +16,7 @@ class FileOperations:
     
     def get_lidar_extrinsic_calibration_data(UTILITIES_PATH):
         points = []
-        with open('/home/dhruvagarwal/feb-system-integration/sensor_fusion/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities/coordinates_3d.txt', 'r') as file:
+        with open('/home/daniel/Formula_Electric_Berkeley/feb-system-integration/perception/fusion_utils/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities/coordinates_3d.txt', 'r') as file:
             lines = file.readlines()
             x, y, z = None, None, None
             for line in lines:
@@ -32,7 +32,7 @@ class FileOperations:
     
     def get_camera_extrinsic_calibration_data(UTILITIES_PATH):
         points = []
-        file_path = "/home/dhruvagarwal/feb-system-integration/sensor_fusion/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities/coordinates_2d.txt"
+        file_path = '/home/daniel/Formula_Electric_Berkeley/feb-system-integration/perception/fusion_utils/Extrinsic_Camera_Calibration/src/lidar_camera_calibration/utilities/coordinates_2d.txt'
         with open(file_path, 'r') as file:
             lines = file.readlines()
             for line in lines:

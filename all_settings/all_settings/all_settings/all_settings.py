@@ -212,9 +212,10 @@ class LiDAROnlySettings(metaclass=Settings):
     # Ground Filtering 
     #ground_plane_coefficients: list = [-0.055, -0.003, 0.998, 0.591]
 
-    ground_plane_coefficients: list = [-0.3, 0.0, 1.0, 0.76]
-    ground_filter_threshold: float = 0.04
-    ground_filter_top_threshold: float = 1.5
+    #ground_plane_coefficients: list = [-0.3, 0.0, 1.0, 0.76]
+    ground_plane_coefficients: list = [-0.183, 0.006, 0.983, 0.717]
+    ground_filter_threshold: float = 0.02
+    ground_filter_top_threshold: float = 5
     max_distance: float = 10
 
     # DB Scan 
@@ -248,13 +249,28 @@ class CameraOnlySettings(metaclass=Settings):
 class EarlyStageFusionSettings(metaclass=Settings):
     yolo_min_confidence: float = 0.75
 
-    left_R = np.array([
-        [ 0.50879621, -0.86062246, -0.0213399],
-        [-0.07164532, -0.01762809, -0.99727438],
-        [ 0.85790055,  0.50893833, -0.07062868]
-    ])
+    # left_R = np.array([
+    #     [ 0.50879621, -0.86062246, -0.0213399],
+    #     [-0.07164532, -0.01762809, -0.99727438],
+    #     [ 0.85790055,  0.50893833, -0.07062868]
+    # ])
 
-    left_T = np.array([[-0.04072098,  0.10118145,  0.1653256]])
+    # left_T = np.array([[-0.04072098,  0.10118145,  0.1653256]])
+
+    left_R = np.array([
+        [0.47477, -0.88011, -0.00074807],
+        [-0.016503, -0.0080525, -0.99983],
+        [0.87995, 0.4747, -0.018347]
+    ], dtype=np.float64)
+
+    left_T = np.array([[0.00073046, 0.061704, -0.068566]])
+    # left_R = np.array([
+    # [0.75323,   -0.65709,  -0.029639],
+    # [0.094177,   0.15233,  -0.98383],
+    # [0.65098,    0.73826,   0.17663]
+    # ])
+
+    # left_T = np.array([[-0.041268, 0.0093009, -0.17723]])
 
     right_R = np.array([
         [-0.47551459, -0.87947306, -0.02032288],
@@ -264,9 +280,22 @@ class EarlyStageFusionSettings(metaclass=Settings):
 
     right_T = np.array([[0.00818112, 0.05266245, -0.06000377]])
 
+    # This is the intrinisc matrix if you do 480, 640
+    # left_intrinsic = np.array([
+    #     605.9237060546875, 0.0, 322.1908264160156,
+    #     0.0, 605.859619140625, 244.85720825195312,
+    #     0.0, 0.0, 1.0
+    # ], dtype=np.float64).reshape(3, 3)
+
+    # left_intrinsic = np.array([
+    #     908.8855590820312, 0.0, 643.2861938476562,
+    #     0.0, 908.7894287109375, 367.28582763671875,
+    #     0.0, 0.0, 1.0
+    # ], dtype=np.float64).reshape(3, 3)
+
     left_intrinsic = np.array([
-        605.9237060546875, 0.0, 322.1908264160156,
-        0.0, 605.859619140625, 244.85720825195312,
+        908.8855590820312, 0.0, 625.7138061523438,
+        0.0, 908.7894287109375, 351.71417236328125,
         0.0, 0.0, 1.0
     ], dtype=np.float64).reshape(3, 3)
 
@@ -277,4 +306,4 @@ class EarlyStageFusionSettings(metaclass=Settings):
     ], dtype=np.float64).reshape(3, 3)
 
     # maximum time difference allowed between lidar pointcloud message sand camera image message
-    max_dt: float = 0.1
+    max_dt: float = 0.05
