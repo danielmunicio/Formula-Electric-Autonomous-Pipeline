@@ -84,7 +84,10 @@ class EarlyStageFusionNode(Node):
 
 
     def process(self, left):
-        h, w = 480, 640
+        if left:
+            h, w = 720, 1280
+        else:
+            h, w = 480, 640
 
         # Processing Images 
         # -----------------------------------------------------------------------------
@@ -93,12 +96,11 @@ class EarlyStageFusionNode(Node):
 
             # Flip left image over
             left_img = self.bridge.imgmsg_to_cv2(self.realsense_left_image_msg, 'bgr8')
-            #left_img = cv2.flip(left_img, -1)
+            left_img = cv2.flip(left_img, -1)
             #left_img = cv2.rotate(left_img, cv2.ROTATE_180)
-            print("rotated")
-            left_img = cv2.resize(left_img, (640, 480))
 
         else: 
+            return
             right_img = self.bridge.imgmsg_to_cv2(self.realsense_right_image_msg, 'bgr8')
             right_camera_matrix = settings.right_intrinsic
         # ------------------------------------------------------------------------------
@@ -125,6 +127,7 @@ class EarlyStageFusionNode(Node):
         if left:
             segmentation_outputs, classes, conf = self.model_operator.predict(left_img)
             #x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D, left_img)
+            print("classes: ", classes)
             x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D)
             cones_x += x
             cones_y += y
@@ -183,24 +186,32 @@ class EarlyStageFusionNode(Node):
 
         for idx, segmentation_output in enumerate(segmentation_outputs):
             if conf[idx] > settings.yolo_min_confidence:
+                print("waaa")
                 mask = np.zeros((h, w), dtype=np.uint8)
                 if len(segmentation_output) != 0:
                     vertices = np.array(segmentation_output, np.int32)
                     centroid = np.average(vertices, axis=0)
-                    vertices = np.array([centroid + 0.9 * (v-centroid) for v in vertices], np.int32)
+                    #vertices = np.array([centroid + 0.9 * (v-centroid) for v in vertices], np.int32)
+                    #vertices = np.array([centroid + 0.5 * (v - centroid) for v in vertices], np.int32)
+
                     cv2.fillPoly(mask, [vertices], 1)
                     x_coords =  points2D[:, 0]
                     y_coords = points2D[:, 1]
                     in_polygon = mask[y_coords, x_coords] == 1
                     points_in_polygon = points3D[in_polygon]
+                    print("Points in polygon: ", points_in_polygon)
+                    if len(points_in_polygon > 200):
+                        if np.std(points_in_polygon[:, 0]) < 0.7 or np.std(points_in_polygon[:, 1] < 0.7):
+                            print("X STD: ", np.std(points_in_polygon[:, 0]))
+                            print("Y STD: ", np.std(points_in_polygon[:, 1]))
+                            x_pos = np.median(points_in_polygon[:, 0])
+                            y_pos = np.median(points_in_polygon[:, 1])
+                            color_cone = classes[idx]
+                            if True:# (x_pos < 7 and y_pos < 7):
+                                x.append(float(x_pos))
+                                y.append(float(y_pos))
+                                color.append(int(color_cone))
 
-                    if len(points_in_polygon > 20):
-                        x_pos = np.median(points_in_polygon[:, 0])
-                        y_pos = np.median(points_in_polygon[:, 1])
-                        color_cone = classes[idx]
-                        x.append(float(x_pos))
-                        y.append(float(y_pos))
-                        color.append(int(color_cone))
         chosen_classes = [self.yolo_class_to_feb_class[self.classesToActual[int(color[i])]] for i in range(len(color))]
 
         return x, y, color
@@ -240,8 +251,8 @@ class EarlyStageFusionNode(Node):
                     matched_points2D = points2D[in_polygon]
 
                     # Draw the entire 2D pointcloud in green for sanity check
-                    #for pt in points2D:
-                        #cv2.circle(vis_image, (int(pt[0]), int(pt[1])), radius=2, color=(0, 255, 0), thickness=-1)
+                    for pt in points2D:
+                        cv2.circle(vis_image, (int(pt[0]), int(pt[1])), radius=2, color=(0, 255, 0), thickness=-1)
 
                     # Optionally: Draw matched points differently (for clarity)
                     for pt in matched_points2D:

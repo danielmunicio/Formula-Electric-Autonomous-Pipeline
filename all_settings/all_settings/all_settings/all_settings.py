@@ -256,22 +256,22 @@ class EarlyStageFusionSettings(metaclass=Settings):
 
     # left_T = np.array([[-0.04072098,  0.10118145,  0.1653256]])
 
-    
-    # left_R = np.array([
-    #     [ 0.45525719, -0.89032608, -0.00776953],
-    #     [-0.04940391, -0.01654732, -0.9986418 ],
-    #     [ 0.88898827,  0.45502271, -0.05151888]
-    # ])
-
-    # left_T = np.array([[0.00652582, 0.06049378, -0.06411553]])
-
     left_R = np.array([
-    [0.75323,   -0.65709,  -0.029639],
-    [0.094177,   0.15233,  -0.98383],
-    [0.65098,    0.73826,   0.17663]
+        [0.4606,   -0.8876,   -0.0010075],
+        [-0.029008, -0.013918, -0.99948],
+        [0.88713,   0.4604,   -0.032158]
     ])
 
-    left_T = np.array([[-0.041268, 0.0093009, -0.17723]])
+    
+    left_T = np.array([[-0.0014001, 0.059951, -0.065841]])
+
+    # left_R = np.array([
+    # [0.75323,   -0.65709,  -0.029639],
+    # [0.094177,   0.15233,  -0.98383],
+    # [0.65098,    0.73826,   0.17663]
+    # ])
+
+    # left_T = np.array([[-0.041268, 0.0093009, -0.17723]])
 
     right_R = np.array([
         [-0.47551459, -0.87947306, -0.02032288],
@@ -281,9 +281,16 @@ class EarlyStageFusionSettings(metaclass=Settings):
 
     right_T = np.array([[0.00818112, 0.05266245, -0.06000377]])
 
+    # This is the intrinisc matrix if you do 480, 640
+    # left_intrinsic = np.array([
+    #     605.9237060546875, 0.0, 322.1908264160156,
+    #     0.0, 605.859619140625, 244.85720825195312,
+    #     0.0, 0.0, 1.0
+    # ], dtype=np.float64).reshape(3, 3)
+
     left_intrinsic = np.array([
-        605.9237060546875, 0.0, 322.1908264160156,
-        0.0, 605.859619140625, 244.85720825195312,
+        908.8855590820312, 0.0, 643.2861938476562,
+        0.0, 908.7894287109375, 367.28582763671875,
         0.0, 0.0, 1.0
     ], dtype=np.float64).reshape(3, 3)
 
@@ -294,4 +301,4 @@ class EarlyStageFusionSettings(metaclass=Settings):
     ], dtype=np.float64).reshape(3, 3)
 
     # maximum time difference allowed between lidar pointcloud message sand camera image message
-    max_dt: float = 0.1
+    max_dt: float = 0.05
