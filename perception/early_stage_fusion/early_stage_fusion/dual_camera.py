@@ -68,6 +68,7 @@ class EarlyStageFusionNode(Node):
         self.last_left_time = perf_counter()
         if self.realsense_right_image_msg is not None and self.lidar_msg is not None and self.last_lidar_time is not None:
             if np.abs(self.last_left_time - self.last_lidar_time) < settings.max_dt: 
+                self.recieved_header = msg.header
                 self.process(left=True)
 
     def realsense_right_callback(self, msg):
@@ -75,6 +76,7 @@ class EarlyStageFusionNode(Node):
         self.last_right_time = perf_counter()
         if self.realsense_left_image_msg is not None and self.lidar_msg is not None and self.last_lidar_time is not None:
             if np.abs(self.last_lidar_time - self.last_right_time) < settings.max_dt:
+                self.recieved_header = msg.header
                 self.process(left=False)
        
     def lidar_callback(self, msg):
@@ -83,6 +85,7 @@ class EarlyStageFusionNode(Node):
             if np.abs(self.last_lidar_time - self.last_right_time) < settings.max_dt:
                 self.process(left=False)
             if np.abs(self.last_lidar_time - self.last_left_time) < settings.max_dt:
+                self.recieved_header = msg.header
                 self.process(left=True)
             
         self.last_lidar_time = perf_counter()
@@ -148,6 +151,8 @@ class EarlyStageFusionNode(Node):
             cones_y +=  y
             cones_color += color
 
+        cones_msg.header = self.recieved_header
+        print("HEADER: ", cones_msg.header)
         cones_msg.x = cones_x
         cones_msg.y = cones_y
         cones_msg.color = cones_color
