@@ -7,6 +7,7 @@ from sensor_msgs.msg import Imu
 from ackermann_msgs.msg import AckermannDriveStamped
 from feb_msgs.msg import State
 from std_msgs.msg import Float64MultiArray
+import time
 
 class Arduino(Node):
     def __init__(self):
@@ -40,7 +41,8 @@ class Arduino(Node):
         self.baud_rate = 115200
         self.ser_teensy = serial.Serial(self.serial_port_teensy, self.baud_rate)
         self.ser_arduino = serial.Serial(self.serial_port_arduino, self.baud_rate)
-
+        time.sleep(2)
+        self.ser_arduino.write('T\n'.encode()) # set bypass mode (for manual driving)
         # Create a timer that goes off every 0.001 seconds, and calls self.recieve_serial_values
         # VERY ABITRARILY CREATED, SOMEBODY WRITE THIS BETTER
         self.serial_timer = self.create_timer(0.001, self.recieve_serial_values)
@@ -89,7 +91,7 @@ class Arduino(Node):
 
             imu_pattern = re.compile(
                             r'OX:\s*([-\d.]+)\s*OY:\s*([-\d.]+)\s*OZ:\s*([-\d.]+)\s*'
-                            r'AX:\s*([-\d.]+)\s*AY:\s*([-\d.]+)\s*AZ:\s*([-\d.]+)')
+                            r'AX:\s*([-\d.]+)\s*AY:\s*([-\d.]+)\s*AZ:\s*([-\d.]+)\s*MT:\s*([-\d.]+)\s*MW:\s*([-\d.]+)\s*MA:\s*([-\d.]+)')
             
             imu_match = imu_pattern.search(data)
             if imu_match:
