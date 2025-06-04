@@ -37,7 +37,7 @@ class Arduino(Node):
         self.steering_angle = 0 
         self.is_serial_communication_active = True
         self.serial_port_teensy = '/dev/serial/by-id/usb-Teensyduino_USB_Serial_15587230-if00'  # Update this with serial port if changes
-        self.serial_port_arduino = '/dev/serial/by-id/usb-Arduino__www.arduino.cc__0043_74132343530351106251-if00'
+        self.serial_port_arduino = '/dev/serial/by-id/usb-Arduino__www.arduino.cc__0043_6493433313535110B121-if00'
         self.baud_rate = 115200
         self.ser_teensy = serial.Serial(self.serial_port_teensy, self.baud_rate)
         self.ser_arduino = serial.Serial(self.serial_port_arduino, self.baud_rate)
@@ -52,16 +52,19 @@ class Arduino(Node):
         Callback function that should recieve car commands from MPC.
         Sends the acceleration and steering values to the arduino through Serial.
         """
+        print('WHAAAA')
         steering_value = msg.drive.steering_angle
         print("recieved message: ", steering_value)
         #Convert the steering value to what the motor has to rotate
         motor_value = -1 * np.round(np.clip(steering_value * 4.615, (-2 *np.pi), (2 * np.pi)), 2)
-        motor_str = str(motor_value) + '\n'
-        motor_float = float(motor_str)
-        print("Motor Float: ", motor_float)
+        print("here")
+        motor_str = 'G' + str(motor_value) + '\n'
+        print('motor string: ', motor_str)
+        #motor_float = float(motor_str)
+        #print("Motor Float: ", motor_float)
         #self.ser.write(str(motor_str).encode('utf-8'))
         #self.ser.write(motor_str.encode())
-        self.ser_teensy.write(bytearray(motor_str, 'ascii'))
+        self.ser_arduino.write(bytearray(motor_str, 'ascii'))
         print("sent message")
         return 
 
@@ -80,7 +83,7 @@ class Arduino(Node):
                 # NOTE: THEYRE ACTUALLY FLIPPED !!!
                 msg.data = [float(velocity_match.group(2)), float(velocity_match.group(1))]
                 self.wheelspeed_publisher.publish(msg)
-                self.get_logger().info(f"Published Wheelspeed data: {msg.data}")
+                #self.get_logger().info(f"Published Wheelspeed data: {msg.data}")
 
         if self.ser_arduino.in_waiting > 0:
             try:
@@ -107,7 +110,7 @@ class Arduino(Node):
                 imu_msg.linear_acceleration.y = ay
                 imu_msg.linear_acceleration.z = az
                 self.imu_publisher.publish(imu_msg)               
-                self.get_logger().info(f"Published IMU data: {imu_msg.orientation.x}")
+                #self.get_logger().info(f"Published IMU data: {imu_msg.orientation.x}")
 
 def main(args=None):
     rclpy.init(args=args)

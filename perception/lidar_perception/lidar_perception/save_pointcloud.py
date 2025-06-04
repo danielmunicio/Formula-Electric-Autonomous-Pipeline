@@ -16,7 +16,6 @@ import cupy as cp
 
 # Python Files
 from all_settings.all_settings import LiDAROnlySettings as settings
-from .Calibration.visual_debugging import publish_filtered_pointcloud, plot_clusters_3d
 
 class LiDARCones(Node):
     def __init__(self):
@@ -33,6 +32,8 @@ class LiDARCones(Node):
     def lidar_callback(self, pointcloud):
         start = perf_counter()
         points_xyz = ros2_numpy.point_cloud2.point_cloud2_to_array(pointcloud)['xyz']
+        self.save_pointcloud_to_csv(points_xyz)
+
         intensities = ros2_numpy.point_cloud2.point_cloud2_to_array(pointcloud)['intensity']
 
         points = np.hstack([points_xyz, intensities])

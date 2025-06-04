@@ -16,6 +16,7 @@ from sensor_msgs.msg import PointCloud
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
 
 from all_settings.all_settings import EarlyStageFusionSettings as settings
+from all_settings.all_settings import LiDAROnlySettings as lidar_settings
 from .model_operations import ModelOperations
 from .visual_debugging import publish_perception_visual
 
@@ -57,6 +58,10 @@ class EarlyStageFusionNode(Node):
         self.last_left_time = None
         self.last_right_time = None
         self.last_lidar_time = None
+
+        # Ground plane coefficients
+        self.a, self.b, self.c, self.d = lidar_settings.ground_plane_coefficients
+        self.plane_normal = np.sqrt(self.a**2 + self.b**2 + self.c**2)
 
     def realsense_left_callback(self, msg):
         self.realsense_left_image_msg = msg
@@ -100,7 +105,6 @@ class EarlyStageFusionNode(Node):
             #left_img = cv2.rotate(left_img, cv2.ROTATE_180)
 
         else: 
-            return
             right_img = self.bridge.imgmsg_to_cv2(self.realsense_right_image_msg, 'bgr8')
             right_camera_matrix = settings.right_intrinsic
         # ------------------------------------------------------------------------------
@@ -108,6 +112,9 @@ class EarlyStageFusionNode(Node):
         # Processing PointCloud 
         # ------------------------------------------------------------------------------
         points3D = ros2_numpy.point_cloud2.point_cloud2_to_array(self.lidar_msg)['xyz'].astype(np.float64)
+        points3D = points3D[~np.isnan(points3D).any(axis=1)]
+        points3D = self.filter_points_by_plane_and_distance(points3D)
+
         points3D_homogeneous = np.hstack((points3D[:, :3], np.ones((points3D.shape[0], 1))))
 
         if left: 
@@ -135,8 +142,8 @@ class EarlyStageFusionNode(Node):
         else:
             # Now do Right Image
             segmentation_outputs, classes, conf = self.model_operator.predict(right_img)
-            x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D, right_img)
-            #x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D)
+            #x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D, right_img)
+            x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D)
             cones_x += x
             cones_y +=  y
             cones_color += color
@@ -183,8 +190,8 @@ class EarlyStageFusionNode(Node):
                 if len(segmentation_output) != 0:
                     vertices = np.array(segmentation_output, np.int32)
                     centroid = np.average(vertices, axis=0)
-                    #vertices = np.array([centroid + 0.9 * (v-centroid) for v in vertices], np.int32)
-                    #vertices = np.array([centroid + 0.5 * (v - centroid) for v in vertices], np.int32)
+                    vertices = np.array([centroid + 0.9 * (v-centroid) for v in vertices], np.int32)
+                    vertices = np.array([centroid + 0.5 * (v - centroid) for v in vertices], np.int32)
 
                     cv2.fillPoly(mask, [vertices], 1)
                     x_coords =  points2D[:, 0]
@@ -193,13 +200,13 @@ class EarlyStageFusionNode(Node):
                     points_in_polygon = points3D[in_polygon]
                     print("Points in polygon: ", points_in_polygon)
                     if len(points_in_polygon > 200):
-                        if True: #np.std(points_in_polygon[:, 0]) < 0.7 or np.std(points_in_polygon[:, 1] < 0.7):
+                        if np.std(points_in_polygon[:, 0]) < 0.7 or np.std(points_in_polygon[:, 1] < 0.7):
                             print("X STD: ", np.std(points_in_polygon[:, 0]))
                             print("Y STD: ", np.std(points_in_polygon[:, 1]))
                             x_pos = np.median(points_in_polygon[:, 0])
                             y_pos = np.median(points_in_polygon[:, 1])
                             color_cone = classes[idx]
-                            if True:# (x_pos < 7 and y_pos < 7):
+                            if (x_pos < 7 and y_pos < 7):
                                 x.append(float(x_pos))
                                 y.append(float(y_pos))
                                 color.append(int(color_cone))
@@ -274,6 +281,23 @@ class EarlyStageFusionNode(Node):
 
         return x, y, color
 
+    def filter_points_by_plane_and_distance(self, points, threshold=0.02, top_threshold=5, max_distance=10.0):
+        """
+        Vectorized filtering of points based on:
+        - Distance from the ground plane
+        - Distance from the car
+        """
+        # Plane equation: ax + by + cz + d = 0
+        xyz = points[:, :3]  # Shape (N, 3)
+        x, y, z = xyz[:, 0], xyz[:, 1], xyz[:, 2]
+
+        distance_to_plane = (self.a * x + self.b * y + self.c * z + self.d) / self.plane_normal
+
+        distance_from_origin = np.sqrt(x**2 + y**2 + z**2)
+
+        mask = (threshold < distance_to_plane) & (distance_to_plane < top_threshold) & (distance_from_origin <= max_distance)
+
+        return points[mask]
 
 def main(args=None):
     rclpy.init(args=args)
