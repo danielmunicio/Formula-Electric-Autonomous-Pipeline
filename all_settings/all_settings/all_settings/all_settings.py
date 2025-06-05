@@ -213,7 +213,8 @@ class LiDAROnlySettings(metaclass=Settings):
     #ground_plane_coefficients: list = [-0.055, -0.003, 0.998, 0.591]
 
     #ground_plane_coefficients: list = [-0.3, 0.0, 1.0, 0.76]
-    ground_plane_coefficients: list = [-0.183, 0.006, 0.983, 0.717]
+    #ground_plane_coefficients: list = [-0.183, 0.006, 0.983, 0.717]
+    ground_plane_coefficients: list = [-0.203, -0.006, 0.979, 0.718]
     ground_filter_threshold: float = 0.02
     ground_filter_top_threshold: float = 5
     max_distance: float = 10

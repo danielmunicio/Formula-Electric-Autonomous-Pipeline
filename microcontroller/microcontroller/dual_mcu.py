@@ -81,7 +81,7 @@ class Arduino(Node):
                 msg = Float64MultiArray()
 
                 # NOTE: THEYRE ACTUALLY FLIPPED !!!
-                msg.data = [float(velocity_match.group(2)), float(velocity_match.group(1))]
+                msg.data = [np.abs(float(velocity_match.group(2))), np.abs(float(velocity_match.group(1)))]
                 self.wheelspeed_publisher.publish(msg)
                 #self.get_logger().info(f"Published Wheelspeed data: {msg.data}")
 

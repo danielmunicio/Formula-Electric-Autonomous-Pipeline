@@ -41,7 +41,6 @@ def generate_launch_description():
                 'rgb_camera.profile': '640x480x30',
                 'serial_no': '344422072170',
             }]
-            depth_module.depth_profile:=1280x720x30
         ),
 
         # RealSense RGBD camera node
