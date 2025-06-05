@@ -51,7 +51,6 @@ class DualCamera(Node):
         self.image_sub_realsense_right = self.create_subscription(Image, realsense_right_camera_topic, self.realsense_right_callback, qos_profile_sensor_data)
         self.depth_sub_realsense_right = self.create_subscription(Image, realsense_depth_right_camera_topic, self.realsense_right_depth_callback, qos_profile_sensor_data)
 
-
         self.cones_cartesian_pub = self.create_publisher(ConesCartesian, '/perception_cones', 1)
         self.left_cones_pub = self.create_publisher(ConesCartesian, '/realsense/d435i/cones', 1)
         self.right_cones_pub = self.create_publisher(ConesCartesian, '/realsense/d435/cones', 1)
@@ -112,7 +111,9 @@ class DualCamera(Node):
         print("dividing by 1000")
         depth_image = depth_image.astype(np.float32) / 1000.0  # realsense depth is annoyingly mm
 
+        start_time = perf_counter()
         cones_msg = ConesCartesian()
+        
 
         classesToActual = {0: 0, 1: 1, 2: 7, 3: 8, 4: 9}
         yolo_class_to_feb_class = {8: 2, 1: 1, 0: 0, 7: 0, 9: 0}
@@ -136,6 +137,9 @@ class DualCamera(Node):
                     cones_msg.x.append(cone_pos[0])
                     cones_msg.y.append(cone_pos[1])
                     cones_msg.color.append(yolo_class_to_feb_class[classesToActual[classes[idx]]])
+                    cones_msg.header.stamp = self.get_clock().now().to_msg()
+                    end_time = perf_counter()
+                    cones_msg.eval_time = end_time - start_time
                     # Z attribute not part of cones message 
                     #cones_msg.z.append(cone_position[2])
 
