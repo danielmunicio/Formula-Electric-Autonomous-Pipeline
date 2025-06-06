@@ -156,15 +156,11 @@ class EarlyStageFusionNode(Node):
             cones_color += color
 
         cones_msg.header = self.recieved_header
-        print("HEADER: ", cones_msg.header)
         cones_msg.x = cones_x
         cones_msg.y = cones_y
         cones_msg.color = cones_color
         cones_msg.header.stamp = self.get_clock().now().to_msg()
         end_time = perf_counter()
-        cones_msg.eval_time = end_time - start_time
-        self.get_logger().info(f'Processing Time: {cones_msg.eval_time:.3f} seconds')
-        self.get_logger().info(f'Perception Timestamp: {cones_msg.header.stamp}')
         self.cones_cartesian_pub.publish(cones_msg)
         publish_perception_visual(self, cones_msg.x, cones_msg.y, cones_msg.color)
 
