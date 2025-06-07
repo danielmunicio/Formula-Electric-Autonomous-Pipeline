@@ -72,7 +72,6 @@ class EarlyStageFusionNode(Node):
         self.last_left_time = perf_counter()
         if self.realsense_right_image_msg is not None and self.lidar_msg is not None and self.last_lidar_time is not None:
             if np.abs(self.last_left_time - self.last_lidar_time) < settings.max_dt: 
-                self.recieved_header = msg.header
                 self.process(left=True)
 
     def realsense_right_callback(self, msg):
@@ -80,10 +79,10 @@ class EarlyStageFusionNode(Node):
         self.last_right_time = perf_counter()
         if self.realsense_left_image_msg is not None and self.lidar_msg is not None and self.last_lidar_time is not None:
             if np.abs(self.last_lidar_time - self.last_right_time) < settings.max_dt:
-                self.recieved_header = msg.header
                 self.process(left=False)
        
     def lidar_callback(self, msg):
+        self.recieved_header = msg.header
         self.lidar_msg = msg
         if self.realsense_left_image_msg is not None and self.realsense_right_image_msg is not None and self.last_lidar_time is not None:
             if np.abs(self.last_lidar_time - self.last_right_time) < settings.max_dt:
@@ -120,7 +119,7 @@ class EarlyStageFusionNode(Node):
         # ------------------------------------------------------------------------------
         points3D = ros2_numpy.point_cloud2.point_cloud2_to_array(self.lidar_msg)['xyz'].astype(np.float64)
         points3D = points3D[~np.isnan(points3D).any(axis=1)]
-        points3D = self.filter_points_by_plane_and_distance(points3D)
+        #points3D = self.filter_points_by_plane_and_distance(points3D)
 
         points3D_homogeneous = np.hstack((points3D[:, :3], np.ones((points3D.shape[0], 1))))
 
@@ -140,17 +139,17 @@ class EarlyStageFusionNode(Node):
 
         if left:
             segmentation_outputs, classes, conf = self.model_operator.predict(left_img)
-            #x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D, left_img)
+            x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D, left_img)
             #print("classes: ", classes)
-            x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D)
+            #x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D)
             cones_x += x
             cones_y += y
             cones_color += color
         else:
             # Now do Right Image
             segmentation_outputs, classes, conf = self.model_operator.predict(right_img)
-            #x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D, right_img)
-            x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D)
+            x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D, right_img)
+            #x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D)
             cones_x += x
             cones_y +=  y
             cones_color += color

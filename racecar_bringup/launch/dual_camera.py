@@ -20,14 +20,13 @@ def generate_launch_description():
             output='screen'
         ),
 
-        # RViz2 node with RSLiDAR config
-        Node(
-            namespace='rviz2',
-            package='rviz2',
-            executable='rviz2',
-            arguments=['-d', rviz_config]
-        ),
-
+        # # RViz2 node with RSLiDAR config
+        # Node(
+        #     namespace='rviz2',
+        #     package='rviz2',
+        #     executable='rviz2',
+        #     arguments=['-d', rviz_config]
+        # ),
         Node(
             package='realsense2_camera',
             executable='realsense2_camera_node',
@@ -37,12 +36,12 @@ def generate_launch_description():
                 'enable_color': True,
                 'enable_depth': True,
                 'align_depth.enable': True,
-                'depth_module.profile': '640x480x30',
-                'rgb_camera.profile': '640x480x30',
+                'depth_module.profile': '1280x720x30',
+                'rgb_camera.profile': '1280x720x30',
                 'serial_no': '344422072170',
+                'initial_reset': True  # Optional: resets hardware config on startup
             }]
         ),
-
         # RealSense RGBD camera node
         Node(
             package='realsense2_camera',

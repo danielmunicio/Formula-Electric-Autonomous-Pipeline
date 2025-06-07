@@ -289,9 +289,9 @@ class EarlyStageFusionSettings(metaclass=Settings):
     # ], dtype=np.float64).reshape(3, 3)
 
     # left_intrinsic = np.array([
-    #     908.8855590820312, 0.0, 643.2861938476562,
-    #     0.0, 908.7894287109375, 367.28582763671875,
-    #     0.0, 0.0, 1.0
+        # 908.8855590820312, 0.0, 643.2861938476562,
+        # 0.0, 908.7894287109375, 367.28582763671875,
+        # 0.0, 0.0, 1.0
     # ], dtype=np.float64).reshape(3, 3)
 
     left_intrinsic = np.array([

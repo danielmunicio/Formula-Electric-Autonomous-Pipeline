@@ -203,7 +203,7 @@ class GraphSLAM_Global(Node):
         if self.last_n_poses is None:
             self.last_n_poses = np.array([timestamp, self.currentstate.x, self.currentstate.y])
         else:
-            self.last_n_poses = np.vstack(self.last_n_poses, np.array([timestamp, self.currentstate.x, self.currentstate.y]))
+            self.last_n_poses = np.vstack([self.last_n_poses, np.array([timestamp, self.currentstate.x, self.currentstate.y])])
 
         if self.publish_to_rviz: 
             ## Show the estimated Pose on the Sim        
@@ -258,6 +258,8 @@ class GraphSLAM_Global(Node):
             else: 
                 # Convert cone lists to (N, 3) matrix: each row is [x, y, color]
                 # NOTE: Blue is 3, yellow is 1 in cones.color, want it so blue is 2, yellow is 1
+                if len(cones.x) == 0:
+                    return
                 mapped_colors = np.where(cones.color == 3, 2, cones.color)
                 cone_matrix = np.array([cones.x, cones.y, mapped_colors]).T
                 # 2D rotation matrix using car's heading
@@ -277,7 +279,9 @@ class GraphSLAM_Global(Node):
                 cones_timestamp = cones.header.stamp.sec + cones.header.stamp.nanosec * 1e-9
 
             # Acknolwedges the fact that the cones message is based on a PREVIOUS pose
-            new_cones, idx_to_remove = adjust_cone_poses_to_previous_pose(self.last_n_poses, cartesian_cones, cones_timestamp)
+            arr = adjust_cone_poses_to_previous_pose(self.last_n_poses, cartesian_cones, cones_timestamp)
+            new_cones = arr[0]
+            idx_to_remove = arr[1]
 
             # Remove poses from before that idx
             self.last_n_poses = self.last_n_poses[idx_to_remove:, :]
@@ -415,4 +419,3 @@ class GraphSLAM_Global(Node):
 
         return close[:left_len][mask[:left_len]], close[left_len:][mask[left_len:]]
         
-    def 
