@@ -83,7 +83,7 @@ class CalibrateNode(Node):
         self.logitech_time_gap_array = []
         self.logitech_image_msg = None
         self.velodyne_msg = None
-        self.calibrate_mode = False
+        self.calibrate_mode = True
         self.display_projection = display_projection
         self.realsense = realsense
         self.combined = combined
@@ -230,7 +230,7 @@ class Calibrate:
         # Obtain camera matrix and distortion coefficients
         #camera_matrix = CAMERA_MODEL.intrinsicMatrix()
         #dist_coeffs = CAMERA_MODEL.distortionCoeffs()
-        camera_matrix = settings.left_intrinsic
+        camera_matrix = settings.right_intrinsic
         dist_coeffs = np.array([0., 0., 0., 0., 0.])
         # Ensure camera matrix is a valid 3x3 matrix
         camera_matrix = np.array(camera_matrix, dtype=np.float64).reshape(3, 3)

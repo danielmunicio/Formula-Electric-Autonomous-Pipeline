@@ -100,7 +100,7 @@ class GraphSLAMSolverSettings(metaclass=Settings):
     # initial_cols: int = int(1e4)
     # local_radius: int = int(1e5)
     dclip: dict = {1: 0.5, 2: 0.5, 3: 10.0} # keys are color values
-    max_landmark_distance: float = 0.8
+    max_landmark_distance: float = 1.0
     dx_weight: float = 1.0
     z_weight: float = 1.0
 
@@ -149,7 +149,7 @@ class SimulatorPerceptionSettings(metaclass=Settings):
 
 class GraphSLAMRSSolverSettings(metaclass=Settings):
     x0: tuple[float, float] = (0.0, 0.0)
-    max_landmark_distance: float = 0.5
+    max_landmark_distance: float = 1.0
     dx_weight: float = 1.0
     z_weight: float = 1.0
     dclip: dict = {1: 0.5, 2: 0.5, 3: 10.0} # keys are color values
@@ -285,13 +285,23 @@ class EarlyStageFusionSettings(metaclass=Settings):
 
     left_T = np.array([[0.025914, 0.028735, -0.077769]])
 
-    right_R = np.array([
-        [-0.47551459, -0.87947306, -0.02032288],
-        [-0.00589935,  0.0262893,  -0.99963697],
-        [ 0.87968805, -0.47522207, -0.01768927]
-    ])
+    # right_R = np.array([
+    #     [-0.47551459, -0.87947306, -0.02032288],
+    #     [-0.00589935,  0.0262893,  -0.99963697],
+    #     [ 0.87968805, -0.47522207, -0.01768927]
+    # ])
 
-    right_T = np.array([[0.00818112, 0.05266245, -0.06000377]])
+    # right_T = np.array([[0.00818112, 0.05266245, -0.06000377]])
+
+    #### ON CAR RIGHT MATRIX 
+
+    right_R = np.array([
+        [-0.45749,  -0.88859,  -0.033204],
+        [ 0.059433,  0.0067007, -0.99821],
+        [ 0.88723,  -0.45865,   0.049746]
+    ], dtype=np.float64)
+
+    right_T = np.array([[0.0026371, 0.055766, -0.060027]])
 
     # This is the intrinisc matrix if you do 480, 640
     # left_intrinsic = np.array([

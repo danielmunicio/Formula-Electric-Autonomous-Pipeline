@@ -208,14 +208,14 @@ class EarlyStageFusionNode(Node):
                     in_polygon = mask[y_coords, x_coords] == 1
                     points_in_polygon = points3D[in_polygon]
                     print("Points in polygon: ", points_in_polygon)
-                    if len(points_in_polygon > 200):
+                    if len(points_in_polygon > 50):
                         if np.std(points_in_polygon[:, 0]) < 0.7 or np.std(points_in_polygon[:, 1] < 0.7):
                             print("X STD: ", np.std(points_in_polygon[:, 0]))
                             print("Y STD: ", np.std(points_in_polygon[:, 1]))
                             x_pos = np.median(points_in_polygon[:, 0])
                             y_pos = np.median(points_in_polygon[:, 1])
                             color_cone = classes[idx]
-                            if (x_pos < 7 and y_pos < 7):
+                            if (x_pos < 15 and y_pos < 15):
                                 x.append(float(x_pos))
                                 y.append(float(y_pos))
                                 color.append(int(color_cone))
