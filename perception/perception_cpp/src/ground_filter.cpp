@@ -5,7 +5,7 @@
 #include <pcl/point_types.h>
 #include <pcl/segmentation/sac_segmentation.h>
 #include <pcl/filters/extract_indices.h>
-#include <chrono>  // <-- add at the top
+#include <chrono>
 
 using PointT = pcl::PointXYZ;
 
@@ -33,7 +33,7 @@ private:
     std::vector<int> indices;
     pcl::removeNaNFromPointCloud(*cloud, *cloud, indices);
 
-    // RANSAC segmentation
+    // RANSAC segmentation for ground plane
     pcl::SACSegmentation<PointT> seg;
     seg.setOptimizeCoefficients(true);
     seg.setModelType(pcl::SACMODEL_PLANE);
@@ -53,21 +53,42 @@ private:
       return;
     }
 
-    // Print normal vector of detected plane
+    // Print detected plane before offset
     if (coefficients->values.size() >= 4) {
       RCLCPP_INFO(this->get_logger(),
-        "Detected plane: ax + by + cz + d = 0  -> normal = [%.3f, %.3f, %.3f], d = %.3f",
+        "Detected plane before offset: ax + by + cz + d = 0  -> normal = [%.3f, %.3f, %.3f], d = %.3f",
         coefficients->values[0], coefficients->values[1],
         coefficients->values[2], coefficients->values[3]);
     }
 
-    // Extract non-ground
-    pcl::ExtractIndices<PointT> extract;
-    extract.setInputCloud(cloud);
-    extract.setIndices(ground_indices);
-    extract.setNegative(true);
+    // Shift plane downward by 0.1m to reduce clipping cones
+    float offset = 0.05f; // #-0.0005f;
+    coefficients->values[3] -= offset;
+
+    RCLCPP_INFO(this->get_logger(),
+      "Adjusted plane after offset: ax + by + cz + d = 0  -> normal = [%.3f, %.3f, %.3f], d = %.3f",
+      coefficients->values[0], coefficients->values[1],
+      coefficients->values[2], coefficients->values[3]);
+
+    // Lambda to check if a point is above the shifted plane
+    auto isAboveShiftedPlane = [](const PointT& pt, const pcl::ModelCoefficients::Ptr& coeffs) -> bool {
+      float a = coeffs->values[0];
+      float b = coeffs->values[1];
+      float c = coeffs->values[2];
+      float d = coeffs->values[3];
+      float dist = a * pt.x + b * pt.y + c * pt.z + d;
+      return dist > 0;
+    };
+
     pcl::PointCloud<PointT>::Ptr cloud_no_ground(new pcl::PointCloud<PointT>());
-    extract.filter(*cloud_no_ground);
+    for (const auto& pt : cloud->points) {
+      if (isAboveShiftedPlane(pt, coefficients)) {
+        cloud_no_ground->points.push_back(pt);
+      }
+    }
+    cloud_no_ground->width = static_cast<uint32_t>(cloud_no_ground->points.size());
+    cloud_no_ground->height = 1;
+    cloud_no_ground->is_dense = true;
 
     sensor_msgs::msg::PointCloud2 output_msg;
     pcl::toROSMsg(*cloud_no_ground, output_msg);
@@ -79,7 +100,6 @@ private:
 
     RCLCPP_INFO(this->get_logger(), "Ground filtering took %ld ms", duration_ms);
   }
-
 
   rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr subscription_;
   rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr publisher_;
