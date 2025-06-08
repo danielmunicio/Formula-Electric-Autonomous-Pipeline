@@ -83,7 +83,7 @@ class CalibrateNode(Node):
         self.logitech_time_gap_array = []
         self.logitech_image_msg = None
         self.velodyne_msg = None
-        self.calibrate_mode = calibrate_mode
+        self.calibrate_mode = False
         self.display_projection = display_projection
         self.realsense = realsense
         self.combined = combined

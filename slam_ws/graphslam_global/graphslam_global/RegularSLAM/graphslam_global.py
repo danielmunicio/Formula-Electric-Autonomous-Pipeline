@@ -14,7 +14,7 @@ from eufs_msgs.msg import WheelSpeedsStamped
 from eufs_msgs.msg import CarState
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
 from sensor_msgs.msg import PointCloud
-from ..utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar
+from ..utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar, adjust_cone_poses_to_previous_pose
 from ..SLAMBypass.ground_truth_publisher import Ground_Truth_Publisher
 
 from feb_msgs.msg import State, FebPath, Map, Cones, ConesCartesian
@@ -64,6 +64,9 @@ class GraphSLAM_Global(Node):
         # for handling new messages during the solve step
         self.finished = False
         self.last_slam_update = np.array([np.Inf, np.Inf])
+
+        self.last_n_poses = None # n x 3 array of [timestamp, x, y]
+
         # SUBSCRIBERS
 
         # SIMULATOR SPECIFIC SUBSCRIBERS 
@@ -120,7 +123,6 @@ class GraphSLAM_Global(Node):
         self.currentstate.velocity = ((msg.speeds.lb_speed + msg.speeds.rb_speed)/2)*np.pi*0.505/60
 
     def wheelspeed_sub(self, msg: Float64MultiArray): 
-        print("hit here")
         if self.calibrated[0] is False:
             self.initial_wheelspeeds = msg.data
             self.last_wheelspeed = time.perf_counter()
@@ -190,7 +192,18 @@ class GraphSLAM_Global(Node):
             print("OVERALL DX: ", dx)
 
         self.update_state(dx, self.currentstate.heading, self.currentstate.velocity)
+
         self.state_pub.publish(self.currentstate)
+
+
+        # Keep track of last published poses
+        now = self.get_clock().now().seconds_nanoseconds()
+        timestamp = now[0] + now[1] * 1e-9 
+
+        if self.last_n_poses is None:
+            self.last_n_poses = np.array([timestamp, self.currentstate.x, self.currentstate.y])
+        else:
+            self.last_n_poses = np.vstack([self.last_n_poses, np.array([timestamp, self.currentstate.x, self.currentstate.y])])
 
         if self.publish_to_rviz: 
             ## Show the estimated Pose on the Sim        
@@ -216,60 +229,72 @@ class GraphSLAM_Global(Node):
         Function that takes the list of cones, updates and solves the graph
     
         """
-        if self.using_simulator: 
-            cone_matrix = [[], [], []]
-            for cone in cones.blue_cones:
-                r, theta = cartesian_to_polar([0.0, 0.0], (cone.point.x, cone.point.y))
-                cone_matrix[0].append(r)
-                cone_matrix[1].append(theta)
-                cone_matrix[2].append(2)
-            for cone in cones.yellow_cones:
-                r, theta = cartesian_to_polar([0.0, 0.0], (cone.point.x, cone.point.y))
-                cone_matrix[0].append(r)
-                cone_matrix[1].append(theta)
-                cone_matrix[2].append(1)
- 
-
-            cone_matrix = np.array(cone_matrix).T
-            cone_dx = cone_matrix[:,0] * np.cos(cone_matrix[:,1]+self.currentstate.heading) # r * cos(theta) element wise
-            cone_dy = cone_matrix[:,0] * np.sin(cone_matrix[:,1]+self.currentstate.heading) # r * sin(theta) element_wise
-            cartesian_cones = np.vstack((cone_dx, cone_dy, cone_matrix[:,2])).T # n x 3 array of n cones and dx, dy, color   -- input for update_graph
-
-        else: 
-            # Convert cone lists to (N, 3) matrix: each row is [x, y, color]
-            # NOTE: Blue is 3, yellow is 1 in cones.color, want it so blue is 2, yellow is 1
-            mapped_colors = np.where(cones.color == 3, 2, cones.color)
-            cone_matrix = np.array([cones.x, cones.y, mapped_colors]).T
-            print("CONE MATRIX: ", cone_matrix)
-            # 2D rotation matrix using car's heading
-            R = np.array([
-                [np.cos(self.currentstate.heading), -np.sin(self.currentstate.heading)],
-                [np.sin(self.currentstate.heading),  np.cos(self.currentstate.heading)]
-            ])
-
-            # Translation from LiDAR to CoG (forward offset of LiDAR)
-            T = np.array([-0.9652, 0]) 
-            cone_positions = cone_matrix[:, :2].T
-            # Rotate and translate
-            cones_local = (R @ cone_positions).T + T
-
-            cone_colors = cone_matrix[:, 2:]
-            cartesian_cones = np.hstack([cones_local, cone_colors])
 
         distance_solve_condition = np.linalg.norm(self.last_slam_update-np.array([self.currentstate.x, self.currentstate.y])) > settings.solve_distance
         time_solve_condition = time.time() - self.time > settings.solve_frequency
         # Check depending on if ready to solve based on whether you're solving by time or by condition
         ready_to_solve = (self.solve_by_time and time_solve_condition) or (not self.solve_by_time and distance_solve_condition)
 
-        if ready_to_solve:
+        if ready_to_solve: 
+            if self.using_simulator: 
+                cone_matrix = [[], [], []]
+                for cone in cones.blue_cones:
+                    r, theta = cartesian_to_polar([0.0, 0.0], (cone.point.x, cone.point.y))
+                    cone_matrix[0].append(r)
+                    cone_matrix[1].append(theta)
+                    cone_matrix[2].append(2)
+                for cone in cones.yellow_cones:
+                    r, theta = cartesian_to_polar([0.0, 0.0], (cone.point.x, cone.point.y))
+                    cone_matrix[0].append(r)
+                    cone_matrix[1].append(theta)
+                    cone_matrix[2].append(1)
+ 
+
+                cone_matrix = np.array(cone_matrix).T
+                cone_dx = cone_matrix[:,0] * np.cos(cone_matrix[:,1]+self.currentstate.heading) # r * cos(theta) element wise
+                cone_dy = cone_matrix[:,0] * np.sin(cone_matrix[:,1]+self.currentstate.heading) # r * sin(theta) element_wise
+                cartesian_cones = np.vstack((cone_dx, cone_dy, cone_matrix[:,2])).T # n x 3 array of n cones and dx, dy, color   -- input for update_graph
+
+            else: 
+                # Convert cone lists to (N, 3) matrix: each row is [x, y, color]
+                # NOTE: Blue is 3, yellow is 1 in cones.color, want it so blue is 2, yellow is 1
+                if len(cones.x) == 0:
+                    return
+                mapped_colors = np.where(cones.color == 3, 2, cones.color)
+                cone_matrix = np.array([cones.x, cones.y, mapped_colors]).T
+                # 2D rotation matrix using car's heading
+                R = np.array([
+                    [np.cos(self.currentstate.heading), -np.sin(self.currentstate.heading)],
+                    [np.sin(self.currentstate.heading),  np.cos(self.currentstate.heading)]
+                ])
+
+                # Translation from LiDAR to CoG (forward offset of LiDAR)
+                T = np.array([-0.9652, 0]) 
+                cone_positions = cone_matrix[:, :2].T
+                # Rotate and translate
+                cones_local = (R @ cone_positions).T + T
+
+                cone_colors = cone_matrix[:, 2:]
+                cartesian_cones = np.hstack([cones_local, cone_colors])
+                cones_timestamp = cones.header.stamp.sec + cones.header.stamp.nanosec * 1e-9
+
+            # Acknolwedges the fact that the cones message is based on a PREVIOUS pose
+            arr = adjust_cone_poses_to_previous_pose(self.last_n_poses, cartesian_cones, cones_timestamp)
+            new_cones = arr[0]
+            idx_to_remove = arr[1]
+
+            # Remove poses from before that idx
+            self.last_n_poses = self.last_n_poses[idx_to_remove:, :]
+
             # last_slam_update initialized to infinity, so set current state x,y to 0 in the case. otherwise, update graph with relative position from last update graph
             self.slam.update_graph(
                 np.array([self.currentstate.x, self.currentstate.y])-self.last_slam_update if self.last_slam_update[0]<999999999.0 else np.array([0.0, 0.0]), 
-                                   cartesian_cones[:, :2], 
-                                   cartesian_cones[:, 2].flatten())
+                                   new_cones[:, :2], 
+                                   new_cones[:, 2].flatten())
             self.last_slam_update = np.array([self.currentstate.x, self.currentstate.y])
             self.time = time.time()
             self.slam.solve_graph()
+
         else:
             return
     

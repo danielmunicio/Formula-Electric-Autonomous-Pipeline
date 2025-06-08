@@ -146,7 +146,7 @@ class CalibrateNode(Node):
                 # Create GUI processes
                 print('else')
                 now = self.get_clock().now().seconds_nanoseconds()[0]
-                img_p = multiprocessing.Process(target=SelectPoints.extract_points_2D, args=[self.logitech_image_msg, now])
+                img_p = multiprocessing.Process(target=SelectPoints.extract_points_2D, args=[self.realsense_image_msg, now])
                 img_p.start()
                 img_p.join()
 
@@ -163,14 +163,11 @@ class SelectPoints:
 
     def extract_points_2D(img_msg, now, rectify=False):
         # Read image using CV bridge
-        try:
-            img = CV_BRIDGE.imgmsg_to_cv2(img_msg, 'bgr8')
-        except CvBridgeError as e: 
-            print(e)
-            return
+        print("IMAGE MESSAGE: ", img_msg) 
+        img = CV_BRIDGE.imgmsg_to_cv2(img_msg, 'bgr8')
 
         #img = cv2.rotate(img, cv2.ROTATE_180)
-        img = cv2.flip(img, -1)
+        #img = cv2.flip(img, -1)
         # Rectify image
         #if rectify: CAMERA_MODEL.rectifyImage(img, img)
         disp = cv2.cvtColor(img.copy(), cv2.COLOR_BGR2RGB)
@@ -233,7 +230,7 @@ class Calibrate:
         # Obtain camera matrix and distortion coefficients
         #camera_matrix = CAMERA_MODEL.intrinsicMatrix()
         #dist_coeffs = CAMERA_MODEL.distortionCoeffs()
-        camera_matrix = settings.left_intrinsic
+        camera_matrix = settings.right_intrinsic
         dist_coeffs = np.array([0., 0., 0., 0., 0.])
         # Ensure camera matrix is a valid 3x3 matrix
         camera_matrix = np.array(camera_matrix, dtype=np.float64).reshape(3, 3)

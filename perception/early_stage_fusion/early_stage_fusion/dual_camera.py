@@ -72,7 +72,6 @@ class EarlyStageFusionNode(Node):
         self.last_left_time = perf_counter()
         if self.realsense_right_image_msg is not None and self.lidar_msg is not None and self.last_lidar_time is not None:
             if np.abs(self.last_left_time - self.last_lidar_time) < settings.max_dt: 
-                self.recieved_header = msg.header
                 self.process(left=True)
 
     def realsense_right_callback(self, msg):
@@ -80,10 +79,10 @@ class EarlyStageFusionNode(Node):
         self.last_right_time = perf_counter()
         if self.realsense_left_image_msg is not None and self.lidar_msg is not None and self.last_lidar_time is not None:
             if np.abs(self.last_lidar_time - self.last_right_time) < settings.max_dt:
-                self.recieved_header = msg.header
                 self.process(left=False)
        
     def lidar_callback(self, msg):
+        self.recieved_header = msg.header
         self.lidar_msg = msg
         if self.realsense_left_image_msg is not None and self.realsense_right_image_msg is not None and self.last_lidar_time is not None:
             if np.abs(self.last_lidar_time - self.last_right_time) < settings.max_dt:
@@ -209,14 +208,14 @@ class EarlyStageFusionNode(Node):
                     in_polygon = mask[y_coords, x_coords] == 1
                     points_in_polygon = points3D[in_polygon]
                     print("Points in polygon: ", points_in_polygon)
-                    if len(points_in_polygon > 200):
+                    if len(points_in_polygon > 50):
                         if np.std(points_in_polygon[:, 0]) < 0.7 or np.std(points_in_polygon[:, 1] < 0.7):
                             print("X STD: ", np.std(points_in_polygon[:, 0]))
                             print("Y STD: ", np.std(points_in_polygon[:, 1]))
                             x_pos = np.median(points_in_polygon[:, 0])
                             y_pos = np.median(points_in_polygon[:, 1])
                             color_cone = classes[idx]
-                            if (x_pos < 7 and y_pos < 7):
+                            if (x_pos < 15 and y_pos < 15):
                                 x.append(float(x_pos))
                                 y.append(float(y_pos))
                                 color.append(int(color_cone))
