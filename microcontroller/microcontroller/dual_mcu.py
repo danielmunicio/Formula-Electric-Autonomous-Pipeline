@@ -56,8 +56,7 @@ class Arduino(Node):
         steering_value = msg.drive.steering_angle
         print("recieved message: ", steering_value)
         #Convert the steering value to what the motor has to rotate
-        motor_value = -1 * np.round(np.clip(steering_value * 4.615, (-2 *np.pi), (2 * np.pi)), 2)
-        print("here")
+        motor_value = -1 * np.round(np.clip(steering_value * 8.83, (-5.3), (5.3)), 2)
         motor_str = 'G' + str(motor_value) + '\n'
         print('motor string: ', motor_str)
         #motor_float = float(motor_str)
