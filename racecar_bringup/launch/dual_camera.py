@@ -20,15 +20,13 @@ def generate_launch_description():
             output='screen'
         ),
 
-        # RViz2 node with RSLiDAR config
-        Node(
-            namespace='rviz2',
-            package='rviz2',
-            executable='rviz2',
-            arguments=['-d', rviz_config]
-        ),
-
-        # RealSense IMU camera node (D435i)
+        # # RViz2 node with RSLiDAR config
+        # Node(
+        #     namespace='rviz2',
+        #     package='rviz2',
+        #     executable='rviz2',
+        #     arguments=['-d', rviz_config]
+        # ),
         Node(
             package='realsense2_camera',
             executable='realsense2_camera_node',
@@ -37,22 +35,13 @@ def generate_launch_description():
             parameters=[{
                 'enable_color': True,
                 'enable_depth': True,
-                'enable_gyro': True,
-                'enable_accel': True,
-                'enable_infra': False,
                 'align_depth.enable': True,
-                'gyro_fps': 200,
-                'accel_fps': 200,
-                'color_width': 640,
-                'color_height': 480,
-                'color_fps': 30,
-                'depth_width': 640,
-                'depth_height': 480,
-                'depth_fps': 30,
+                'depth_module.profile': '1280x720x30',
+                'rgb_camera.profile': '1280x720x30',
                 'serial_no': '344422072170',
+                'initial_reset': True  # Optional: resets hardware config on startup
             }]
         ),
-
         # RealSense RGBD camera node
         Node(
             package='realsense2_camera',

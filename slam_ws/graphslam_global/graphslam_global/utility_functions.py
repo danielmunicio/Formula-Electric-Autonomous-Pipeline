@@ -2,8 +2,7 @@ import math
 from std_msgs.msg import Header
 from geometry_msgs.msg import Quaternion, Vector3
 from feb_msgs.msg import ConesCartesian
-
-from numpy import pi 
+import numpy as np
 
 def compute_timediff(slam, header: Header) -> float:
     """
@@ -51,7 +50,7 @@ def cartesian_to_polar(car_state, cone):
     return r, angle
 
 def compareAngle(self, a, b, threshold): # a<b
-    mn = min(b-a, 2*pi - b + a) # (ex. in degrees): a = 15 and b = 330 are 45 degrees apart (not 315)
+    mn = min(b-a, 2*np.pi - b + a) # (ex. in degrees): a = 15 and b = 330 are 45 degrees apart (not 315)
 
     return mn < threshold
 
@@ -82,3 +81,39 @@ def compute_delta_velocity(self, acc: Vector3, dt: float, imu_direction: str) ->
 
 def rotate_and_translate_cones(msg: ConesCartesian, camera):
     pass
+
+def adjust_cone_poses_to_previous_pose(previous_states, cones, timestamp):
+    """
+    Args: 
+    previous_states: nx3 array of [timestamp, x, y]
+    cones: nx3 array of [x y color] - the cones message we got 
+    timestamp: float of time the CAMERA recieved the cones at
+
+    Returns: 
+    cones: nx3 array of [x y color] of adjusted cones
+    idx_to_remove: latest index to remove -- old poses 
+    """
+
+    print("HELS:LDFKJS:LDKFj")
+    print("OPREVIOUS STATES: ", previous_states)
+    print("CONES: ", cones)
+    print("TIMESTAMP: ", timestamp)
+    prev_states_times = previous_states[:, 0]
+    idx = np.searchsorted(prev_states_times, timestamp, side='right')
+
+    # random one in a million edge cases that probably wont happen
+    if idx == 0 or idx - 10 >= len(previous_states):  
+        print("LEN PREVIOUS STATES: ", len(previous_states))
+        print("IDX: ", idx)
+        return
+
+    # This looks gross, but it just averages the 2 closest poses to the timestamp
+    # returns [avg_x, avg_y]
+    closest_state = np.average(previous_states[idx-1:idx+1, 1:3], axis=0)
+
+    # Difference between current state, and the state when we saw the cones
+    delta_pose = previous_states[-1, 1:3] - closest_state
+
+    print("returning: ",  [np.hstack([cones[:, 0:2] - delta_pose, cones[:, 2:3]]), idx - 1]
+)
+    return [np.hstack([cones[:, 0:2] - delta_pose, cones[:, 2:3]]), idx - 10]

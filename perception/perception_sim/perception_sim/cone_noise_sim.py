@@ -16,10 +16,12 @@ class ConeNoiseSimulator(Node):
         self.camera_msg = None
         self.lidar_msg = None
         self.state = np.array([0., 0., 0.]) # x y heading
+
         # Publishers and Subscribers
         self.ground_truth_sub = self.create_subscription(ConeArrayWithCovariance, '/ground_truth/cones', self.cone_callback, 1)
         self.camera_cones_pub = self.create_publisher(ConesCartesian, '/camera/cones', 1)
         self.lidar_cones_pub = self.create_publisher(ConesCartesian, '/lidar/cones', 1)
+        
         # Mimics publishing at the camera and LiDAR's given rates
         self.camera_timer = self.create_timer(1/settings.camera_hz, self.publish_camera)
         self.lidar_timer = self.create_timer(1/settings.lidar_hz, self.publish_lidar)

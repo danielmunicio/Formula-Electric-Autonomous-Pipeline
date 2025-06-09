@@ -29,6 +29,7 @@ from feb_msgs.msg import Cones
 from sensor_msgs.msg import PointCloud
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
 
+from all_settings.all_settings import EarlyStageFusionSettings as settings
 
 # Global variables
 OUSTER_LIDAR = False
@@ -82,7 +83,7 @@ class CalibrateNode(Node):
         self.logitech_time_gap_array = []
         self.logitech_image_msg = None
         self.velodyne_msg = None
-        self.calibrate_mode = calibrate_mode
+        self.calibrate_mode = True
         self.display_projection = display_projection
         self.realsense = realsense
         self.combined = combined
@@ -145,7 +146,7 @@ class CalibrateNode(Node):
                 # Create GUI processes
                 print('else')
                 now = self.get_clock().now().seconds_nanoseconds()[0]
-                img_p = multiprocessing.Process(target=SelectPoints.extract_points_2D, args=[self.logitech_image_msg, now])
+                img_p = multiprocessing.Process(target=SelectPoints.extract_points_2D, args=[self.realsense_image_msg, now])
                 img_p.start()
                 img_p.join()
 
@@ -162,16 +163,13 @@ class SelectPoints:
 
     def extract_points_2D(img_msg, now, rectify=False):
         # Read image using CV bridge
-        try:
-            img = CV_BRIDGE.imgmsg_to_cv2(img_msg, 'bgr8')
-        except CvBridgeError as e: 
-            print(e)
-            return
+        print("IMAGE MESSAGE: ", img_msg) 
+        img = CV_BRIDGE.imgmsg_to_cv2(img_msg, 'bgr8')
 
         #img = cv2.rotate(img, cv2.ROTATE_180)
-        img = cv2.flip(img, -1)
+        #img = cv2.flip(img, -1)
         # Rectify image
-        if rectify: CAMERA_MODEL.rectifyImage(img, img)
+        #if rectify: CAMERA_MODEL.rectifyImage(img, img)
         disp = cv2.cvtColor(img.copy(), cv2.COLOR_BGR2RGB)
 
         # Setup matplotlib GUI
@@ -230,9 +228,10 @@ class Calibrate:
         assert points2D.shape[1] == 2, "points2D should be of shape (N, 2)"
         assert points3D.shape[1] == 3, "points3D should be of shape (N, 3)"
         # Obtain camera matrix and distortion coefficients
-        camera_matrix = CAMERA_MODEL.intrinsicMatrix()
-        dist_coeffs = CAMERA_MODEL.distortionCoeffs()
-
+        #camera_matrix = CAMERA_MODEL.intrinsicMatrix()
+        #dist_coeffs = CAMERA_MODEL.distortionCoeffs()
+        camera_matrix = settings.right_intrinsic
+        dist_coeffs = np.array([0., 0., 0., 0., 0.])
         # Ensure camera matrix is a valid 3x3 matrix
         camera_matrix = np.array(camera_matrix, dtype=np.float64).reshape(3, 3)
         dist_coeffs = np.array(dist_coeffs, dtype=np.float64).reshape(-1, 5)
