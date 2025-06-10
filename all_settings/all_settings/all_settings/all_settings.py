@@ -295,13 +295,23 @@ class EarlyStageFusionSettings(metaclass=Settings):
 
     #### ON CAR RIGHT MATRIX 
 
-    right_R = np.array([
-        [-0.45749,  -0.88859,  -0.033204],
-        [ 0.059433,  0.0067007, -0.99821],
-        [ 0.88723,  -0.45865,   0.049746]
-    ], dtype=np.float64)
+    # right_R = np.array([
+    #     [-0.45749,  -0.88859,  -0.033204],
+    #     [ 0.059433,  0.0067007, -0.99821],
+    #     [ 0.88723,  -0.45865,   0.049746]
+    # ], dtype=np.float64)
 
-    right_T = np.array([[0.0026371, 0.055766, -0.060027]])
+    # right_T = np.array([[0.0026371, 0.055766, -0.060027]])
+
+    ### BETTER ON CAR
+    right_R = np.array([
+    [-0.45721, -0.8885,  -0.039111],
+    [ 0.061315, 0.01238, -0.99804],
+    [ 0.88724, -0.45872, 0.048818]
+], dtype=np.float64).reshape(3, 3)
+
+    right_T = np.array([[0.0017525, 0.059468, -0.06065]], dtype=np.float64)
+
 
     # This is the intrinisc matrix if you do 480, 640
     # left_intrinsic = np.array([
@@ -329,4 +339,4 @@ class EarlyStageFusionSettings(metaclass=Settings):
     ], dtype=np.float64).reshape(3, 3)
 
     # maximum time difference allowed between lidar pointcloud message sand camera image message
-    max_dt: float = 0.05
+    max_dt: float = 0.12

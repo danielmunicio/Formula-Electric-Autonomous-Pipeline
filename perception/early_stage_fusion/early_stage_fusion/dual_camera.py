@@ -31,8 +31,8 @@ class EarlyStageFusionNode(Node):
 
         realsense_left_camera_topic = '/camera/realsense_imu/color/image_raw'
         realsense_right_camera_topic = '/camera/realsense2/color/image_raw'
-        #lidar_topic = 'rslidar_points'
-        lidar_topic = '/filtered_points'
+        lidar_topic = 'rslidar_points'
+        #lidar_topic = '/filtered_points'
         # Subscribers
         self.image_sub_realsense_left = self.create_subscription(Image, realsense_left_camera_topic, self.realsense_left_callback, qos_profile_sensor_data)
         self.image_sub_realsense_right = self.create_subscription(Image, realsense_right_camera_topic, self.realsense_right_callback, qos_profile_sensor_data)
@@ -119,7 +119,7 @@ class EarlyStageFusionNode(Node):
         # ------------------------------------------------------------------------------
         points3D = ros2_numpy.point_cloud2.point_cloud2_to_array(self.lidar_msg)['xyz'].astype(np.float64)
         points3D = points3D[~np.isnan(points3D).any(axis=1)]
-        #points3D = self.filter_points_by_plane_and_distance(points3D)
+        points3D = self.filter_points_by_plane_and_distance(points3D)
 
         points3D_homogeneous = np.hstack((points3D[:, :3], np.ones((points3D.shape[0], 1))))
 
@@ -208,8 +208,8 @@ class EarlyStageFusionNode(Node):
                     in_polygon = mask[y_coords, x_coords] == 1
                     points_in_polygon = points3D[in_polygon]
                     print("Points in polygon: ", points_in_polygon)
-                    if len(points_in_polygon > 50):
-                        if np.std(points_in_polygon[:, 0]) < 0.7 or np.std(points_in_polygon[:, 1] < 0.7):
+                    if len(points_in_polygon > 20):
+                        if True:#np.std(points_in_polygon[:, 0]) < 0.9 or np.std(points_in_polygon[:, 1] < 0.9):
                             print("X STD: ", np.std(points_in_polygon[:, 0]))
                             print("Y STD: ", np.std(points_in_polygon[:, 1]))
                             x_pos = np.median(points_in_polygon[:, 0])
