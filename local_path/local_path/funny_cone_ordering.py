@@ -7,9 +7,14 @@ from scipy.interpolate import interp1d
 import networkx as nx
 if __name__ != '__main__': # allow running this as a file outside ROS
     from all_settings.all_settings import ConeOrderingSettings as settings
-plt.ion()
-matplotlib.use('Qt5Agg')
-fig, ax = plt.subplots()
+    if settings.MAKE_DEBUG_PLOTS:
+        plt.ion()
+        matplotlib.use('Qt5Agg')
+        fig, ax = plt.subplots()
+else:
+    plt.ion()
+    matplotlib.use('Qt5Agg')
+    fig, ax = plt.subplots()
 def generate_points(num_blue, num_yellow, x_range=(0, 10), y_range=(0, 10)):
     """Generate random blue and yellow points within given ranges."""
     blue_points = np.random.uniform(low=x_range[0], high=x_range[1], size=(num_blue, 2))
@@ -192,9 +197,10 @@ def get_ordered_points(vor_path, vor, blue_points, yellow_points, initial_pos):
             if yellow_mask[nearest_yellow]:
                 ordered_yellow.append(yellow_points[nearest_yellow])
                 yellow_mask[nearest_yellow] = False
-        print(f'point: {voronoi_point.flatten()}')
-        print(f'\tclosest blue: {blue_points[nearest_blue]}')
-        print(f'\tclosest yellow: {yellow_points[nearest_yellow]}')
+        if settings.MAKE_DEBUG_PLOTS:
+            print(f'point: {voronoi_point.flatten()}')
+            print(f'\tclosest blue: {blue_points[nearest_blue]}')
+            print(f'\tclosest yellow: {yellow_points[nearest_yellow]}')
 
     return ordered_blue, ordered_yellow
 
@@ -242,22 +248,22 @@ def make_pairs(n, ordered_blue, ordered_yellow, vor_path, vor, initial_pos):
     yellow_out = []
     blue_prev_idx = 0
     yellow_prev_idx = 0
-    print(blue.shape, yellow.shape)
+    # print(blue.shape, yellow.shape)
     for idx, p in enumerate(center):
         n_to_go = 10*n-(n-idx)
 
         blue_idx = np.argmin(np.linalg.norm(blue[blue_prev_idx:n_to_go]-p, axis=1))
-        print(f'index array (blue): {blue_idx}')
+        # print(f'index array (blue): {blue_idx}')
         blue_idx += blue_prev_idx
         blue_out.append(blue[blue_idx])
         blue_prev_idx = blue_idx
 
         yellow_idx = np.argmin(np.linalg.norm(yellow[yellow_prev_idx:n_to_go]-p, axis=1))
-        print(f'index array (yellow): {yellow_idx}')
+        # print(f'index array (yellow): {yellow_idx}')
         yellow_idx += yellow_prev_idx
         yellow_out.append(yellow[yellow_idx])
         yellow_prev_idx = yellow_idx
-        print(idx, blue_idx, yellow_idx)
+        # print(idx, blue_idx, yellow_idx)
     return np.array(blue_out), np.array(yellow_out)
 
 def plot_results(blue_points, yellow_points, blue_edges, yellow_edges, vor, voronoi_path):
@@ -296,7 +302,7 @@ def plot_results(blue_points, yellow_points, blue_edges, yellow_edges, vor, voro
     plt.pause(0.05)
 
 def cone_ordering(msg, state: list[float]):
-    print(msg)
+    # print(msg)
     state = np.array(state)
     left, right = (
         np.array([list(msg.left_cones_x), list(msg.left_cones_y)]).T,
@@ -330,14 +336,15 @@ def cone_ordering(msg, state: list[float]):
 
     l_ordered, r_ordered = get_ordered_points(vor_path, vor, left, right, state[0:2])
     n_left, n_right = make_pairs(settings.N, l_ordered, r_ordered, vor_path, vor, state[0:2])
-    ax.clear()
-    ax.scatter([state[0]], [state[1]], s=10, c='purple')
-    ax.plot(*zip(*n_left), color='blue', linestyle='dashed', linewidth=5)
-    ax.plot(*zip(*n_right), color='yellow', linestyle='dashed', linewidth=5)
-    for i, j in zip (n_left, n_right):
-        ax.plot([i[0], j[0]], [i[1], j[1]])
-    # Step 4: Plot results
-    plot_results(left, right, l_edges, r_edges, vor, vor_path)
+    if settings.MAKE_DEBUG_PLOTS:
+        ax.clear()
+        ax.scatter([state[0]], [state[1]], s=10, c='purple')
+        ax.plot(*zip(*n_left), color='blue', linestyle='dashed', linewidth=5)
+        ax.plot(*zip(*n_right), color='yellow', linestyle='dashed', linewidth=5)
+        for i, j in zip (n_left, n_right):
+            ax.plot([i[0], j[0]], [i[1], j[1]])
+        # Step 4: Plot results
+        plot_results(left, right, l_edges, r_edges, vor, vor_path)
     return n_left, n_right
 
 

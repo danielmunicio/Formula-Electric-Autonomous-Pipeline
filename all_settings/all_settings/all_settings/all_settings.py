@@ -345,5 +345,6 @@ class EarlyStageFusionSettings(metaclass=Settings):
 class ConeOrderingSettings(metaclass=Settings):
     N = LocalOptSettings.N
     MAX_SAME_COLOR_DIST = 6 # less than 2x track min width, greater than cone spacing along track
-    MAX_DIST_TO_POINT = 7
+    MAX_DIST_TO_POINT = 7 # less than
     MAX_TOTAL_LENGTH = 15
+    MAKE_DEBUG_PLOTS = False
