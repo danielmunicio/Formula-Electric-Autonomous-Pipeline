@@ -14,8 +14,8 @@ from eufs_msgs.msg import WheelSpeedsStamped
 from eufs_msgs.msg import CarState
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
 from sensor_msgs.msg import PointCloud
-from ..utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar, adjust_cone_poses_to_previous_pose
-from ..SLAMBypass.ground_truth_publisher import Ground_Truth_Publisher
+from .utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar, adjust_cone_poses_to_previous_pose
+#from .SLAMBypass.ground_truth_publisher import Ground_Truth_Publisher
 
 from feb_msgs.msg import State, FebPath, Map, Cones, ConesCartesian
 from eufs_msgs.msg import ConeArrayWithCovariance, ConeWithCovariance
@@ -280,6 +280,8 @@ class GraphSLAM_Global(Node):
 
             # Acknolwedges the fact that the cones message is based on a PREVIOUS pose
             arr = adjust_cone_poses_to_previous_pose(self.last_n_poses, cartesian_cones, cones_timestamp)
+            if arr == None:
+                return
             new_cones = arr[0]
             idx_to_remove = arr[1]
 
