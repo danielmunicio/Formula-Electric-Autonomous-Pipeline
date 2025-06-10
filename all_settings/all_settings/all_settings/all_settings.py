@@ -24,7 +24,7 @@ class GlobalOptSettings(metaclass=Settings):
 
 class LocalOptSettings(metaclass=Settings):
     """settings for LocalOpt. All in one place, so it's always synced."""
-    N: int = 50 # for testing, input 10 pairs of cones to test
+    N: int = 10 # for testing, input 10 pairs of cones to test
     solver: str = 'ipopt'
     solver_opts: Dict = {
         # set linear solver
@@ -110,12 +110,12 @@ class GraphSLAMSettings(metaclass=Settings):
     local_vision_delta: float = pi / 2 # how far into periphery of robot heading on each side to include local cones (robot has tunnel vision if this is small) (radians)
     solve_by_time: bool = True # Solve based on distance traveled otherwise
     solve_frequency: float = 0.1 # Time in seconds between solves
-    solve_distance: float = 1.0 # Distance in meters between solves 
+    solve_distance: float = 1.0 # Distance in meters between solves
     using_wheelspeeds: bool = True
 
     # Simulator Based Settings
     using_simulator: bool = False
-    # Whether or not to use ground truth (perfectly accurate) measurements or not 
+    # Whether or not to use ground truth (perfectly accurate) measurements or not
     using_ground_truth_cones: bool = True
     using_ground_truth_wheelspeeds: bool = True # Whether or not to use the perfect wheel speeds
     bypass_SLAM: bool= False # Bypasses SLAM Entirely, publishes ground truth position
@@ -143,7 +143,7 @@ class SimulatorPerceptionSettings(metaclass=Settings):
     lidar_delay_mean: float = 0.01
     lidar_delay_std: float = 1e-5
 
-    # Publishing Rate for Sensor 
+    # Publishing Rate for Sensor
     camera_hz: int = 25
     lidar_hz: int = 10
 
@@ -209,7 +209,7 @@ class BrakingSettings(metaclass=Settings):
 
 
 class LiDAROnlySettings(metaclass=Settings):
-    # Ground Filtering 
+    # Ground Filtering
     #ground_plane_coefficients: list = [-0.055, -0.003, 0.998, 0.591]
 
     #ground_plane_coefficients: list = [-0.3, 0.0, 1.0, 0.76]
@@ -219,7 +219,7 @@ class LiDAROnlySettings(metaclass=Settings):
     ground_filter_top_threshold: float = 5
     max_distance: float = 10
 
-    # DB Scan 
+    # DB Scan
     eps: float = 0.1
     min_samples: float = 30
     using_cuML: bool = True
@@ -230,11 +230,11 @@ class LiDAROnlySettings(metaclass=Settings):
     y_size: list = [0.05, 0.15]
     z_size: list = [0.1, 0.3]
 
-    # Cone Position Algorithm 
+    # Cone Position Algorithm
     # Can do 'median' or 'mean
-    method: str = 'median' 
+    method: str = 'median'
 
-    # Visual Settings: 
+    # Visual Settings:
     publish_ground_filtered_pointcloud: bool = True
     publish_perception_viz: bool = True
 
@@ -276,7 +276,7 @@ class EarlyStageFusionSettings(metaclass=Settings):
     # left_T = np.array([[-0.041268, 0.0093009, -0.17723]])
 
 
-    #### ON CAR MATRICES ### 
+    #### ON CAR MATRICES ###
     left_R = np.array([
         [0.45048, -0.89243,  0.025364],
         [0.064041, 0.003964, -0.99794],
@@ -293,7 +293,7 @@ class EarlyStageFusionSettings(metaclass=Settings):
 
     # right_T = np.array([[0.00818112, 0.05266245, -0.06000377]])
 
-    #### ON CAR RIGHT MATRIX 
+    #### ON CAR RIGHT MATRIX
 
     # right_R = np.array([
     #     [-0.45749,  -0.88859,  -0.033204],
@@ -344,6 +344,6 @@ class EarlyStageFusionSettings(metaclass=Settings):
 
 class ConeOrderingSettings(metaclass=Settings):
     N = LocalOptSettings.N
-    MAX_SAME_COLOR_DIST = 6
-    MAX_DIST_TO_POINT = 5
-    MAX_TOTAL_LENGTH = 30
+    MAX_SAME_COLOR_DIST = 6 # less than 2x track min width, greater than cone spacing along track
+    MAX_DIST_TO_POINT = 7
+    MAX_TOTAL_LENGTH = 15
