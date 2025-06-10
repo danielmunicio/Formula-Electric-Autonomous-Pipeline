@@ -21,6 +21,7 @@ setup(
     entry_points={
         'console_scripts': [
             'dual_realsense = early_stage_fusion.dual_camera:main',
+            'lidar_transform = early_stage_fusion.lidar_pointcloud_transform:main',
         ],
     },
 )
