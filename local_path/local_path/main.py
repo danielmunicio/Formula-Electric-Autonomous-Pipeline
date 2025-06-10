@@ -22,7 +22,7 @@ from .ConeHistory import ConeHistory
 from .ConeVisualizer import ConeVisualizer
 from .GifVisualizer import GifVisualizer
 from .ConeOrdering import ConeOrdering
-
+from .funny_cone_ordering import cone_ordering as funny_cone_ordering
 class LocalPath(Node):
     def __init__(self):
         super().__init__("local_path")
@@ -69,7 +69,8 @@ class LocalPath(Node):
         
         if self.distance_cone_order: 
             start = perf_counter()
-            left, right = distance_cone_order(msg, self.state)
+            # left, right = distance_cone_order(msg, self.state)
+            left, right = funny_cone_order(msg, self.state)
             if left is None or right is None:
                 return
             print("TIME TAKEN FOR CONE ORDER: ", perf_counter() - start)

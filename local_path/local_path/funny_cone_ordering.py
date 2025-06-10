@@ -4,7 +4,7 @@ from scipy.spatial import Voronoi, voronoi_plot_2d
 from scipy.spatial.distance import cdist
 from scipy.interpolate import interp1d
 import networkx as nx
-# from all_settings.all_settings import LocalOptSettings as settings
+from all_settings.all_settings import ConeOrderingSettings as settings
 
 def generate_points(num_blue, num_yellow, x_range=(0, 10), y_range=(0, 10)):
     """Generate random blue and yellow points within given ranges."""
@@ -286,18 +286,14 @@ def plot_results(blue_points, yellow_points, blue_edges, yellow_edges, vor, voro
     plt.show()
 
 
-MAX_SAME_COLOR_DIST = 6
-MAX_DIST_TO_POINT = 5
-MAX_TOTAL_LENGTH = 30
-
 def cone_ordering(msg, state: list[float]):
     state = np.array(state)
     left, right = (
         np.array([list(msg.left_cones_x), list(msg.left_cones_y)]).T,
         np.array([list(msg.right_cones_x), list(msg.right_cones_y)]).T,
     )
-    l_graph = connect_close_points(left, MAX_SAME_COLOR_DIST)
-    r_graph = connect_close_points(right, MAX_SAME_COLOR_DIST)
+    l_graph = connect_close_points(left, settings.MAX_SAME_COLOR_DIST)
+    r_graph = connect_close_points(right, settings.MAX_SAME_COLOR_DIST)
 
     # Get edges for visualization and crossing check
     l_edges = [edge for edge in l_graph.edges()]
@@ -308,10 +304,10 @@ def cone_ordering(msg, state: list[float]):
     y_edge_coords = [(right[edge[0]], right[edge[1]]) for edge in r_edges]
 
     vor = compute_voronoi(left, right)
-    vor_graph = build_voronoi_graph(vor, left, right, MAX_DIST_TO_POINT)
-    vor_path = traverse_voronoi_graph(vor_graph, state[0:2], MAX_TOTAL_LENGTH, [l_edge_coords, y_edge_coords])
+    vor_graph = build_voronoi_graph(vor, left, right, settings.MAX_DIST_TO_POINT)
+    vor_path = traverse_voronoi_graph(vor_graph, state[0:2], settings.MAX_TOTAL_LENGTH, [l_edge_coords, y_edge_coords], state[2], left, right)
 
-    l_ordered, r_ordered = get_ordered_points(vor_path, vor, left, right, MAX_DIST_TO_POINT)
+    l_ordered, r_ordered = get_ordered_points(vor_path, vor, left, right, settinigs.MAX_DIST_TO_POINT)
     return make_pairs(settings.N, l_ordered, r_ordered, vor_path, vor)
 
 
@@ -322,7 +318,7 @@ def main():
     # num_yellow = 38
     max_same_color_distance = 6
     max_distance_to_point = 5.0
-    max_total_length = 500.0
+    max_total_length = 10.0
     initial_point = np.array([0, 0])  # Starting point for traversal
     initial_heading = 0.0
     # Generate points

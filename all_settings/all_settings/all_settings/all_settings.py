@@ -340,3 +340,10 @@ class EarlyStageFusionSettings(metaclass=Settings):
 
     # maximum time difference allowed between lidar pointcloud message sand camera image message
     max_dt: float = 0.12
+
+
+class ConeOrderingSettings(metaclass=Settings):
+    N = LocalOptSettings.N
+    MAX_SAME_COLOR_DIST = 6
+    MAX_DIST_TO_POINT = 5
+    MAX_TOTAL_LENGTH = 30
