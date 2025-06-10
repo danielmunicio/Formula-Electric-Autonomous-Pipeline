@@ -12,7 +12,7 @@ from sensor_msgs.msg import Image, CameraInfo, PointCloud2
 from cv_bridge import CvBridge, CvBridgeError
 import ros2_numpy
 from feb_msgs.msg import Cones, ConesCartesian
-from sensor_msgs.msg import PointCloud
+from sensor_msgs.msg import PointCloud, PointCloud2
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
 
 from all_settings.all_settings import EarlyStageFusionSettings as settings
@@ -40,7 +40,7 @@ class EarlyStageFusionNode(Node):
 
         # Publishers
         self.cones_cartesian_pub = self.create_publisher(ConesCartesian, '/perception_cones', 1)
-        self.perception_visual_pub = self.create_publisher(PointCloud, '/perception_cones_viz', 1)
+        self.perception_visual_pub = self.create_publisher(PointCloud2, '/perception_cones_viz', 1)
 
         # Initialize msg variables
         self.camera_info_msg = None
@@ -208,14 +208,14 @@ class EarlyStageFusionNode(Node):
                     in_polygon = mask[y_coords, x_coords] == 1
                     points_in_polygon = points3D[in_polygon]
                     print("Points in polygon: ", points_in_polygon)
-                    if len(points_in_polygon > 20):
+                    if len(points_in_polygon > 10):
                         if True:#np.std(points_in_polygon[:, 0]) < 0.9 or np.std(points_in_polygon[:, 1] < 0.9):
                             print("X STD: ", np.std(points_in_polygon[:, 0]))
                             print("Y STD: ", np.std(points_in_polygon[:, 1]))
                             x_pos = np.median(points_in_polygon[:, 0])
                             y_pos = np.median(points_in_polygon[:, 1])
                             color_cone = classes[idx]
-                            if (x_pos < 15 and y_pos < 15):
+                            if (x_pos < 60 and y_pos < 60):
                                 x.append(float(x_pos))
                                 y.append(float(y_pos))
                                 color.append(int(color_cone))
@@ -290,7 +290,7 @@ class EarlyStageFusionNode(Node):
 
         return x, y, color
 
-    def filter_points_by_plane_and_distance(self, points, threshold=0.02, top_threshold=5, max_distance=10.0):
+    def filter_points_by_plane_and_distance(self, points, threshold=0.02, top_threshold=5, max_distance=20.0):
         """
         Vectorized filtering of points based on:
         - Distance from the ground plane
