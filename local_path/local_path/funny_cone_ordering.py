@@ -4,7 +4,7 @@ from scipy.spatial import Voronoi, voronoi_plot_2d
 from scipy.spatial.distance import cdist
 from scipy.interpolate import interp1d
 import networkx as nx
-from all_settings.all_settings import LocalOptSettings as settings
+# from all_settings.all_settings import LocalOptSettings as settings
 
 def generate_points(num_blue, num_yellow, x_range=(0, 10), y_range=(0, 10)):
     """Generate random blue and yellow points within given ranges."""
@@ -66,7 +66,7 @@ def build_voronoi_graph(vor, blue_points, yellow_points, max_distance_to_point):
     
     return G
 
-def traverse_voronoi_graph(vor_graph, initial_point, max_total_length, same_color_edges):
+def traverse_voronoi_graph(vor_graph, initial_point, max_total_length, same_color_edges, initial_heading, blue_points, yellow_points):
     """Traverse the Voronoi graph starting from initial point, avoiding crossings with same-color edges."""
     if not vor_graph.nodes:
         return []
@@ -75,6 +75,10 @@ def traverse_voronoi_graph(vor_graph, initial_point, max_total_length, same_colo
     node_positions = nx.get_node_attributes(vor_graph, 'pos')
     nodes = list(node_positions.keys())
     positions = np.array(list(node_positions.values()))
+    mask = (positions - np.array(initial_point))@np.array([[np.cos(initial_heading)], [np.sin(initial_heading)]]) > 0.0
+    mask = mask.flatten()
+    # positions = positions[mask]
+    # nodes = np.array(nodes)[mask].tolist()
     dists = cdist([initial_point], positions)
     closest_idx = np.argmin(dists)
     current_node = nodes[closest_idx]
@@ -82,10 +86,21 @@ def traverse_voronoi_graph(vor_graph, initial_point, max_total_length, same_colo
     visited = set([current_node])
     path = [current_node]
     total_length = 0
-    
+    first_loop = True
+    def neighbors_diff_colors(n):
+        pos = node_positions[n]
+        blue_dists = cdist([pos], blue_points)
+        yellow_dists = cdist([pos], yellow_points)
+        return abs(np.min(blue_dists)-np.min(yellow_dists)) < 0.0001
+
     while True:
+        if first_loop:
+            prod = lambda n: (node_positions[n] - node_positions[current_node]) @ np.array([[np.cos(initial_heading)], [np.sin(initial_heading)]])
+            neighbors = [n for n in vor_graph.neighbors(current_node) if n not in visited and neighbors_diff_colors(n) and prod(n) > 0.0]
+            first_loop = False
+        else:
+            neighbors = [n for n in vor_graph.neighbors(current_node) if n not in visited and neighbors_diff_colors(n)]
         # Get unvisited neighbors
-        neighbors = [n for n in vor_graph.neighbors(current_node) if n not in visited]
         
         if not neighbors:
             break  # No more nodes to visit
@@ -275,7 +290,7 @@ MAX_SAME_COLOR_DIST = 6
 MAX_DIST_TO_POINT = 5
 MAX_TOTAL_LENGTH = 30
 
-def cone_ordering(msg: Map, state: list[float]):
+def cone_ordering(msg, state: list[float]):
     state = np.array(state)
     left, right = (
         np.array([list(msg.left_cones_x), list(msg.left_cones_y)]).T,
@@ -309,11 +324,11 @@ def main():
     max_distance_to_point = 5.0
     max_total_length = 500.0
     initial_point = np.array([0, 0])  # Starting point for traversal
-    
+    initial_heading = 0.0
     # Generate points
     blue_points, yellow_points = generate_points(0, 0)
-    blue_points = blue_points[blue_points[:, 0] > 10]
-    yellow_points = yellow_points[yellow_points[:, 0] > 10]
+    # blue_points = blue_points[blue_points[:, 0] > 10]
+    # yellow_points = yellow_points[yellow_points[:, 0] > 10]
     
     # Step 1: Connect points of the same color
     blue_graph = connect_close_points(blue_points, max_same_color_distance)
@@ -333,7 +348,7 @@ def main():
     # Step 3: Build and traverse Voronoi graph
     vor_graph = build_voronoi_graph(vor, blue_points, yellow_points, max_distance_to_point)
     voronoi_path = traverse_voronoi_graph(vor_graph, initial_point, max_total_length, 
-                                         [blue_edge_coords, yellow_edge_coords])
+                                         [blue_edge_coords, yellow_edge_coords], initial_heading, blue_points, yellow_points)
     blue_ordered, yellow_ordered = get_ordered_points(voronoi_path, vor, blue_points, yellow_points, max_distance_to_point)
     n_blue, n_yellow = make_pairs(30, blue_ordered, yellow_ordered, voronoi_path, vor)
     plt.plot(*zip(*n_blue), color='blue', linestyle='dashed', linewidth=5)

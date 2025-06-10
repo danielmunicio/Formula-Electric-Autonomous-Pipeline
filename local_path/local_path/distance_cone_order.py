@@ -5,6 +5,7 @@ from scipy.interpolate import interp1d
 import matplotlib.pyplot as plt
 from all_settings.all_settings import LocalOptSettings as settings
 
+
 def distance_cone_order(msg: Map, state: list[float]):
     state = np.array(state)
     left, right = (
