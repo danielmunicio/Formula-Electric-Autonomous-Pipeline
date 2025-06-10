@@ -64,7 +64,7 @@ class LocalPath(Node):
         if self.finished: 
             return
 
-        if len(list(msg.left_cones_x))<=1 or len(list(msg.right_cones_x))<=1:
+        if len(list(msg.left_cones_x))<=2 or len(list(msg.right_cones_x))<=2:
             return
         
         if self.distance_cone_order: 
