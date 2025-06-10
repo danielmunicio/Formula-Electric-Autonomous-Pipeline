@@ -248,7 +248,7 @@ class CameraOnlySettings(metaclass=Settings):
     realsense_camera: bool = False
 
 class EarlyStageFusionSettings(metaclass=Settings):
-    yolo_min_confidence: float = 0.75
+    yolo_min_confidence: float = 0.65
 
     # left_R = np.array([
     #     [ 0.50879621, -0.86062246, -0.0213399],

@@ -3,8 +3,8 @@ from rclpy.node import Node
 
 from all_settings.all_settings import GraphSLAMSettings as settings
 #from .SLAMBypass.ground_truth_publisher import Ground_Truth_Publisher
-from .RegularSLAM.graphslam_global import GraphSLAM_Global
-from .MWEKF.graphslam_frontend_mwekf import GraphSLAM_MWEKF
+from .graphslam_global import GraphSLAM_Global
+#from .MWEKF.graphslam_frontend_mwekf import GraphSLAM_MWEKF
 
 def main(args=None):#
     rclpy.init(args=args)

@@ -98,6 +98,8 @@ def adjust_cone_poses_to_previous_pose(previous_states, cones, timestamp):
     print("OPREVIOUS STATES: ", previous_states)
     print("CONES: ", cones)
     print("TIMESTAMP: ", timestamp)
+    if previous_states is None:
+        return
     prev_states_times = previous_states[:, 0]
     idx = np.searchsorted(prev_states_times, timestamp, side='right')
 

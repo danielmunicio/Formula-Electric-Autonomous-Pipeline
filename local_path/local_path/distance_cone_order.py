@@ -12,6 +12,8 @@ def distance_cone_order(msg: Map, state: list[float]):
         np.array([list(msg.left_cones_x), list(msg.left_cones_y)]).T,
         np.array([list(msg.right_cones_x), list(msg.right_cones_y)]).T,
     )
+    print("LEFT: ", left)
+    print("RIGHT: ", right)
     left_sorted = []
     pt_cone = state[:2]
 
@@ -26,13 +28,13 @@ def distance_cone_order(msg: Map, state: list[float]):
     for cone in left:
         cone_rel = cone - pt_cone
         cone_in_car_frame = rotation_matrix @ cone_rel
-        if cone_in_car_frame[0] > 0 and np.abs(cone_in_car_frame[1]) < 5.5:
+        if cone_in_car_frame[0] > 0:
             filtered_left = np.vstack([filtered_left, [cone[0], cone[1]]])
         
     for cone in right:
         cone_rel = cone - pt_cone
         cone_in_car_frame = rotation_matrix @ cone_rel
-        if cone_in_car_frame[0] > 0 and np.abs(cone_in_car_frame[1]) < 5.5:
+        if cone_in_car_frame[0] > 0:
             filtered_right = np.vstack([filtered_right, [cone[0], cone[1]]])
 
     pt_cone = np.array(pt_cone)
@@ -54,7 +56,7 @@ def distance_cone_order(msg: Map, state: list[float]):
         filtered_right = np.delete(filtered_right, closest_right_idx, axis=0)
         pt_cone = closest_right
     
-    if (len(right_sorted) < 1 or len(left_sorted) < 1):
+    if (len(right_sorted) < 2 or len(left_sorted) < 2):
         return None, None
     left_interpolated, right_interpolated = interpolate_between_cones(left_sorted, right_sorted)
     return left_interpolated, right_interpolated
