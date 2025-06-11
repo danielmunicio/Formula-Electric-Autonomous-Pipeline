@@ -133,7 +133,6 @@ class GraphSLAMSolve:
             z (ndarray): measurements to landmarks. [[zx1, zy1], [zx2, zy2], ..., [zxn, zyn]]
             color (ndarray): categorical array of which color each of the measurements are. Elements should be dtype=np.uint8, or they'll be cast.
         """
-        print("COLOR: ", color)
         color = color.astype(np.uint8)
         # resize = (self.neqns, self.nvars)
 

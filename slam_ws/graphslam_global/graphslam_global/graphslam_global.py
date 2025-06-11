@@ -62,7 +62,7 @@ class GraphSLAM_Global(Node):
         self.dist_traveled_wheelspeed = 0
         # how far into periphery of robot heading on each side to include local cones (robot has tunnel vision if this is small) (radians)
         # for handling new messages during the solve step
-        self.finished = False
+        self.finished_first_lap = False
         self.last_slam_update = np.array([np.Inf, np.Inf])
 
         self.last_n_poses = None # n x 3 array of [timestamp, x, y]
@@ -97,7 +97,7 @@ class GraphSLAM_Global(Node):
 
         # Publish the current map (GLOBAL_NODE, so this will send the whole map)
         self.global_map_pub = self.create_publisher(Map, '/slam/map/global', 1)
-
+        self.start_global_map_sub = self.create_subscription(Float64, '/slam/start/globalmap', self.start_global_map_callback, 1)
         self.local_map_pub = self.create_publisher(Map, '/slam/map/local', 1)
 
         if (self.publish_to_rviz):
@@ -134,7 +134,6 @@ class GraphSLAM_Global(Node):
         self.initial_wheelspeeds[0] = msg.data[0]
         self.initial_wheelspeeds[1] = msg.data[1]
         dx = circumf * delta_ticks / ticks_per_rotation
-        print("DX: ", dx)
         self.dist_traveled_wheelspeed += dx
 
     def update_state(self, dx: np.array, yaw: float, velocity: float) -> None:
@@ -170,7 +169,7 @@ class GraphSLAM_Global(Node):
             self.initial_imu = np.radians(imu.orientation.x)
             self.calibrated[1] = True
             return
-        if self.finished or self.using_ground_truth_state or self.calibrated[0] is False:
+        if self.using_ground_truth_state or self.calibrated[0] is False:
             return
         # process time
         dt = compute_timediff(self, imu.header)
@@ -189,7 +188,6 @@ class GraphSLAM_Global(Node):
         else: 
             dx = self.dist_traveled_wheelspeed * np.array([math.cos(self.currentstate.heading), math.sin(self.currentstate.heading)])
             self.dist_traveled_wheelspeed = 0
-            print("OVERALL DX: ", dx)
 
         self.update_state(dx, self.currentstate.heading, self.currentstate.velocity)
 
@@ -319,23 +317,31 @@ class GraphSLAM_Global(Node):
         #filter local conesfor sim & publihs in local_map_pub
 
         #local_left, local_right = self.localCones(self.local_radius, left_cones, right_cones)
-        local_left = left_cones
-        local_right = right_cones
-        if (len(np.array(local_left)) == 0 or len(np.array(local_right)) == 0):
-            return
-        #update map message with new map data 
 
-        self.local_map.left_cones_x = np.array(local_left)[:,0].tolist()
-        self.local_map.left_cones_y = np.array(local_left)[:,1].tolist()
-        self.local_map.right_cones_x = np.array(local_right)[:,0].tolist()
-        self.local_map.right_cones_y = np.array(local_right)[:,1].tolist()
+        if self.finished_first_lap == True:
+            self.global_map.left_cones_x = np.array(left_cones)[:, 0].tolist()
+            self.global_map.left_cones_y = np.array(left_cones)[:, 1].tolist()
+            self.global_map.right_cones_x = np.array(right_cones)[:, 0].tolist()
+            self.global_map.right_cones_y = np.array(right_cones)[:, 1].tolist()
+            self.global_map_pub.publish(self.global_map)
+        else:
+            local_left = left_cones
+            local_right = right_cones
+            if (len(np.array(local_left)) == 0 or len(np.array(local_right)) == 0):
+                return
+            #update map message with new map data 
 
-        #update message header
-        #self.local_map.header.seq = self.seq
-        self.local_map.header.stamp = self.get_clock().now().to_msg()
-        self.local_map.header.frame_id = "map"
+            self.local_map.left_cones_x = np.array(local_left)[:,0].tolist()
+            self.local_map.left_cones_y = np.array(local_left)[:,1].tolist()
+            self.local_map.right_cones_x = np.array(local_right)[:,0].tolist()
+            self.local_map.right_cones_y = np.array(local_right)[:,1].tolist()
 
-        self.local_map_pub.publish(self.local_map)
+            #update message header
+            #self.local_map.header.seq = self.seq
+            self.local_map.header.stamp = self.get_clock().now().to_msg()
+            self.local_map.header.frame_id = "map"
+            print("PUBLISHED MAP!!")
+            self.local_map_pub.publish(self.local_map)
 
         if self.publish_to_rviz:
             # Publish SLAM Position visual
@@ -420,4 +426,9 @@ class GraphSLAM_Global(Node):
 
 
         return close[:left_len][mask[:left_len]], close[left_len:][mask[left_len:]]
-        
+    
+    def start_global_map_callback(self, msg: Float64):
+        print('---------------------------')
+        print(":FKSJDF:LKJDSF")
+        print('------------------------------')
+        self.finished_first_lap = True
