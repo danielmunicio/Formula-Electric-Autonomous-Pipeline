@@ -14,7 +14,9 @@ from eufs_msgs.msg import WheelSpeedsStamped
 from eufs_msgs.msg import CarState
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
 from sensor_msgs.msg import PointCloud
-from .utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar, adjust_cone_poses_to_previous_pose
+from visualization_msgs.msg import Marker
+from .utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar, adjust_cone_poses_to_previous_pose, segments_intersect
+
 #from .SLAMBypass.ground_truth_publisher import Ground_Truth_Publisher
 
 from feb_msgs.msg import State, FebPath, Map, Cones, ConesCartesian
@@ -64,7 +66,7 @@ class GraphSLAM_Global(Node):
         # for handling new messages during the solve step
         self.finished_first_lap = False
         self.last_slam_update = np.array([np.Inf, np.Inf])
-
+        self.lap_start_time = time.perf_counter()
         self.last_n_poses = None # n x 3 array of [timestamp, x, y]
 
         # SUBSCRIBERS
@@ -105,8 +107,12 @@ class GraphSLAM_Global(Node):
             self.cones_vis_pub = self.create_publisher(PointCloud, '/slam/conemap', 1)
             self.positionguess = self.create_publisher(PointCloud, '/slam/guessed_positions', 1)
             self.pose_pub = self.create_publisher(PoseStamped, '/slam/pose', 1)
-
+            self.vizpath_pub = self.create_publisher(Marker, "/lap_start", 1)
             self.get_logger().info('Successfully Initialized GraphSLAM')
+
+        self.orange_y_bounds = []
+        self.lap_counter = 0
+        self.end_race_pub = self.create_publisher(Bool, '/end_race', 1)
 
     def state_sub(self, state: CarState):
         """ This is a callback function for the SIMULATORS ground truth carstate. 
@@ -152,8 +158,79 @@ class GraphSLAM_Global(Node):
         self.currentstate.heading = yaw
         self.currentstate.header.stamp = self.get_clock().now().to_msg()
 
+        if len(self.orange_y_bounds) > 0:
+            curr_pose_x = self.last_n_poses[0, 1]
+            curr_pose_y = self.last_n_poses[0, 2]
+            last_pose_x = self.last_n_poses[-1, 1]
+            last_pose_y = self.last_n_poses[-1, 2]
 
+            car_prev = (last_pose_x, last_pose_y)
+            car_curr = (curr_pose_x, curr_pose_y)
 
+            gate_left = (self.orange_x_pos, self.orange_y_bounds[0])
+            gate_right = (self.orange_x_pos, self.orange_y_bounds[1])
+
+            print('-------------------------------------')
+            print("CHECKING POINTS: ")
+            print("CAR CURRENT POSE: ", car_curr)
+            print("PERVIOUS CAR POSE: ", car_prev)
+            print("BARRIER LEFT: ", gate_left)
+            print("BARRIER RIGHT: ", gate_right)
+            print("--------------------------------------")
+            if segments_intersect(car_prev, car_curr, gate_left, gate_right):
+                print("WE HAVE INTERSECTION")
+                    # It should take at least 30 seconds to finish a lap
+                if np.abs(time.perf_counter() - self.lap_start_time > 20):
+                    self.lap_start_time = time.perf_counter()
+                    self.lap_counter += 1
+                    print("WE DID A LAP!")
+
+            if self.lap_counter > 0:
+                self.local_map.header.stamp = self.get_clock().now().to_msg()
+                map_msg = Map()
+                left = np.array(self.slam.get_cones(1))
+                right = np.array(self.slam.get_cones(2))
+                map_msg.left_cones_x = left[:, 0].flatten().tolist()
+                map_msg.left_cones_y = left[:, 1].flatten().tolist()
+                map_msg.right_cones_x = right[:, 0].flatten().tolist()
+                map_msg.right_cones_y = right[:, 1].flatten().tolist()
+                self.global_map_pub.publish(map_msg)
+                self.finished = True
+            if self.lap_counter > settings.NUM_LAPS:
+                msg = Bool()
+                msg.data = True
+                self.end_race_pub.publish(msg)
+
+                        # Publish the orange gate as a line strip
+            marker = Marker()
+            marker.header.frame_id = "map"
+            marker.header.stamp = self.get_clock().now().to_msg()
+            marker.ns = "LAP LINE"
+            marker.id = 0
+            marker.type = Marker.LINE_STRIP
+            marker.action = Marker.ADD
+            marker.scale.x = 0.2  # Line width
+
+            marker.color.a = 1.0
+            marker.color.r = 1.0
+            marker.color.g = 0.5
+            marker.color.b = 0.0
+
+            pt1 = Point()
+            pt1.x = self.orange_x_pos
+            pt1.y = self.orange_y_bounds[0]
+            pt1.z = 0.0
+
+            pt2 = Point()
+            pt2.x = self.orange_x_pos
+            pt2.y = self.orange_y_bounds[1]
+            pt2.z = 0.0
+
+            marker.points = [pt1, pt2]
+
+            self.vizpath_pub.publish(marker)
+
+        self.currentstate.lap_count = self.lap_counter
     def imu_callback(self, imu: Imu) -> None:
         """
         Function that takes in IMU messages and processes GraphSLAM based upon 
@@ -255,7 +332,10 @@ class GraphSLAM_Global(Node):
 
             else: 
                 # Convert cone lists to (N, 3) matrix: each row is [x, y, color]
-                # NOTE: Blue is 3, yellow is 1 in cones.color, want it so blue is 2, yellow is 1
+                # NOTE: Blue is 3, yellow is 1 in cones.color, switching blue to 2
+                # Blue = 2
+                # Yellow = 1
+                # Big orange = 0
                 if len(cones.x) == 0:
                     return
                 mapped_colors = np.where(cones.color == 3, 2, cones.color)
@@ -286,7 +366,7 @@ class GraphSLAM_Global(Node):
             # Remove poses from before that idx
             self.last_n_poses = self.last_n_poses[idx_to_remove:, :]
 
-            # last_slam_update initialized to infinity, so set current state x,y to 0 in the case. otherwise, update graph with relative position from last update graph
+           # last_slam_update initialized to infinity, so set current state x,y to 0 in the case. otherwise, update graph with relative position from last update graph
             self.slam.update_graph(
                 np.array([self.currentstate.x, self.currentstate.y])-self.last_slam_update if self.last_slam_update[0]<999999999.0 else np.array([0.0, 0.0]), 
                                    new_cones[:, :2], 
@@ -298,7 +378,13 @@ class GraphSLAM_Global(Node):
         else:
             return
     
-        
+        if len(self.orange_y_bounds)==0:
+            orange_cones = np.array(self.slam.get_cones(0)) # Big orange cones
+            if (len(orange_cones.flatten())>2) and ((max_y:=np.max(orange_cones[:, 1])) - (min_y:=np.min(orange_cones[:, 1])) > 2):
+                self.orange_y_bounds = [min_y, max_y]
+                self.orange_x_pos = np.average(orange_cones[:, 0])
+        else:
+            print("ORANGE BOUNDS: ", self.orange_y_bounds)
         x_guess, lm_guess = self.slam.xhat, np.hstack((self.slam.lhat, self.slam.color[:, np.newaxis]))
 
         # Publish Running Estimate of Car Positions & Cone Positions in respective messages: positionguess & cone_vis_pub
@@ -306,6 +392,11 @@ class GraphSLAM_Global(Node):
         pos = np.array(x_guess[-1]).flatten()
         self.currentstate.x = pos[0]
         self.currentstate.y = pos[1]
+
+        # Keep track of last published poses
+        now = self.get_clock().now().seconds_nanoseconds()
+        timestamp = now[0] + now[1] * 1e-9 
+        self.last_n_poses = np.vstack([self.last_n_poses, np.array([timestamp, self.currentstate.x, self.currentstate.y])])
 
         #x and lm guess come out as lists, so change to numpy arrays
         x_guess = np.array(x_guess)
