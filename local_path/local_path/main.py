@@ -5,6 +5,8 @@ from feb_msgs.msg import State
 from feb_msgs.msg import FebPath
 from feb_msgs.msg import Map
 from std_msgs.msg import Bool
+from std_msgs.msg import ColorRGBA
+from visualization_msgs.msg import Marker
 from all_settings.all_settings import LocalOptSettings as settings
 from all_settings.all_settings import MPCSettings as mpc_settings
 from sensor_msgs.msg import PointCloud
@@ -23,20 +25,24 @@ from .ConeVisualizer import ConeVisualizer
 from .GifVisualizer import GifVisualizer
 from .ConeOrdering import ConeOrdering
 from .funny_cone_ordering import cone_ordering as funny_cone_ordering
+# import matplotlib.pyplot as plt
 class LocalPath(Node):
     def __init__(self):
+        # plt.ion()
+        # self.fig, self.ax = plt.subplots()
         super().__init__("local_path")
         self.cone_history = ConeHistory()
         self.GifVisualizer = None
         if settings.save_to_gif:
         # if True:
             self.GifVisualizer = GifVisualizer(gif_filename="local_cone_ordering.gif", fps=10)
-        
+
         self.distance_cone_order = settings.distance_cone_order
         #Publishers
         self.pc_publisher = self.create_publisher(FebPath, '/path/local', 1)
         self.pointcloud_pub = self.create_publisher(PointCloud, '/path/local/viz', 5)
         self.path_pub = self.create_publisher(Path, '/path/local/vizpath', 1)
+        self.cone_order_pub = self.create_publisher(Marker, '/path/local/vizconeorder', 1)
 
         #Subscribers
         self.pc_subscriber = self.create_subscription(Map, '/slam/map/local', self.listener_cb, 1)
@@ -58,21 +64,45 @@ class LocalPath(Node):
 
     def global_listener_cb(self, msg):
         self.destroy_node() # we don't need anymore after we get the global path
-        
+
     def listener_cb(self, msg: Map):
         starting_time = perf_counter()
-        if self.finished: 
+        if self.finished:
             return
+        llen = len(list(msg.left_cones_x))
+        rlen = len(list(msg.right_cones_x))
+        print(f'llen={llen}, rlen={rlen}')
+        if ((llen==0 or rlen==0) or
+            (llen==1 and rlen < 2) or
+            (rlen==1 and llen < 2)):
+            print('REJECTED')
+            return
+        print('ACCEPTED')
+        # if len(list(msg.left_cones_x))<=1 and len(list(msg.right_cones_x))<=2:
+        #     return
 
-        if len(list(msg.left_cones_x))<=2 or len(list(msg.right_cones_x))<=2:
-            return
-        
-        if self.distance_cone_order: 
+        if self.distance_cone_order:
             start = perf_counter()
             # left, right = distance_cone_order(msg, self.state)
-            left, right = funny_cone_order(msg, self.state)
+            left, right = funny_cone_ordering(msg, self.state)
             if left is None or right is None:
                 return
+            co_msg = Marker()
+            co_msg.header.frame_id = 'map'
+            co_msg.id = 0
+            co_msg.ns = 'cone_ordering'
+            co_msg.action=0
+            co_msg.type = Marker.LINE_LIST
+            co_msg.pose = Pose()
+            co_msg.scale.x = 0.1
+            co_msg.color = ColorRGBA(r=1.0, g=0.0, b=0.0, a=1.0)
+            print(left.shape, right.shape)
+            co_msg.points = sum([[Point(x=float(l[0]), y=float(l[1]), z=0.0), Point(x=float(r[0]), y=float(r[1]), z=0.0)] for l, r in zip(left, right)], start=[])
+            self.cone_order_pub.publish(co_msg)
+            # self.ax.clear()
+            # self.ax.scatter(*left.T, c='blue')
+            # self.ax.scatter(*right.T, c='yellow')
+            # self.fig.canvas.draw()
             print("TIME TAKEN FOR CONE ORDER: ", perf_counter() - start)
         else:
             left, right = ConeOrdering(msg, self.state, self.cone_history, self.GifVisualizer)
@@ -80,12 +110,16 @@ class LocalPath(Node):
         start_solve = perf_counter()
         try:
             self.res = self.g.solve(left, right, self.state, err_ok=(self.fails>-0.5 and self.fails <=2))
+            if self.res['t'][-1]<0.1:
+                print('PATH TOO SHORT (<0.1s)')
+                return
             self.fails=0
         except AssertionError:
             self.fails += 1
             if 1 <= self.fails <= 2:
                 return
         except UnboundLocalError:
+            print('UNBOUND LOCAL ERROR!!!')
             return
         finish_solve = perf_counter()
         print("TIME TAKEN FOR SOLVE: ", finish_solve - start_solve)
@@ -116,7 +150,7 @@ class LocalPath(Node):
         print("TOTAL TIME: ", finishing_time - starting_time)
         pc_msg = PointCloud()
         pts = []
-        
+
         leftmap, rightmap = (
             np.array([list(msg.left_cones_x), list(msg.left_cones_y)]).T,
             np.array([list(msg.right_cones_x), list(msg.right_cones_y)]).T,

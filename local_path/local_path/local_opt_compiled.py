@@ -6,15 +6,15 @@ from all_settings.all_settings import MPCSettings as mpc_settings
 import os
 # hsl checking fuckery
 # only works on mac/linux. if you havee windows, I'm willing to bet you have bigger problems.
-hsl_avail = False
-paths = ":".join([(linuxpath if (linuxpath:=os.environ.get('LD_LIBRARY_PATH')) is not None else ""),
-                  (macospath if (macospath:=os.environ.get('DYLD_LIBRARY_PATH')) is not None else "")])
-for folder in paths.split(":"):
-    if len(folder)>1 and np.any(['libhsl' in j for j in os.listdir(folder)]):
-        hsl_avail = True
-        break
+# hsl_avail = False
+# paths = ":".join([(linuxpath if (linuxpath:=os.environ.get('LD_LIBRARY_PATH')) is not None else ""),
+#                   (macospath if (macospath:=os.environ.get('DYLD_LIBRARY_PATH')) is not None else "")])
+# for folder in paths.split(":"):
+#     if len(folder)>1 and np.any(['libhsl' in j for j in os.listdir(folder)]):
+#         hsl_avail = True
+#         break
 
-assert hsl_avail, "You must have HSL linear solvers installed on your system, but they were not found (or you have windows). If you're on windows, comment out this line."
+# assert hsl_avail, "You must have HSL linear solvers installed on your system, but they were not found (or you have windows). If you're on windows, comment out this line."
 
 ## MPC class variable that'll keep info abt the car + help us solve optimzation problems!
 class CompiledLocalOpt:
@@ -22,6 +22,9 @@ class CompiledLocalOpt:
         'ipopt': {
             'ipopt.linear_solver': 'ma57',
             'expand': True,
+            'honor_original_bounds': True,
+            'acceptable_tol': 1e-2, # large so we're mostly relying on the obj_change_tol
+            'acceptable_obj_change_tol': 1e-3, # change in seconds between iterations
             # 'ipopt.print_level': 0,
             # 'ipopt.sb': 'yes',
             # 'ipopt.ma57_automatic_scaling': 'no',
@@ -58,7 +61,7 @@ class CompiledLocalOpt:
         self.nlp_solver = nlp_solver
         self.sopts = solver_opts if solver_opts else CompiledLocalOpt.DEFAULT_SOPTS[nlp_solver]
         self.linear_solver = 'MA97' if self.nlp_solver == 'worhp' else self.sopts['ipopt.linear_solver'] if 'ipopt.linear_solver' in self.sopts else 'MUMPS'
-        
+
         ####* constraints ####
         self.DF_MAX  =  0.5
         self.ACC_MIN = -3.0
@@ -71,7 +74,7 @@ class CompiledLocalOpt:
         # update with user provided constraints
         self.__dict__.update(constraints)
 
-        # if not Function objects already, make the acceleration limiting functions 
+        # if not Function objects already, make the acceleration limiting functions
         v = SX.sym('v')
         if not isinstance(self.FRIC_MAX, Function):
             self.FRIC_MAX = Function('FRIC_MAX', [v], [self.FRIC_MAX])
@@ -114,7 +117,7 @@ class CompiledLocalOpt:
             self.v,
             self.theta,
         )
-        
+
         #* this is the same thing but shifted by one index. Allows us to take diffs.
         self.z_i = vertcat(
             self.z[self.N-1:, :],
@@ -224,9 +227,9 @@ class CompiledLocalOpt:
         # Keeps initial heading and velocity unchangeable
         self._add_constraint(
             'curr_velocity',
-            g = self.curr_state[3] - 1 +0.0*self.v[0],
-            lbg = DM(0),
-            ubg = DM(0)
+            g = self.curr_state[3] - self.v[0],
+            lbg = DM(-0.2),
+            ubg = DM(0.2)
         )
         self._add_constraint(
             'final velocity',
@@ -240,12 +243,12 @@ class CompiledLocalOpt:
             lbg=DM([0.0, 0.0]),
             ubg=DM([0.0, 0.0]),
         )
-        # self._add_constraint(
-        #     'curr_heading',
-        #     g = self.curr_state[2] - self.psi[0],
-        #     lbg = DM(-pi/6),
-        #     ubg = DM(pi/6)
-        # )
+        self._add_constraint(
+            'curr_heading',
+            g = self.curr_state[2] - self.psi[0],
+            lbg = DM(-pi/8),
+            ubg = DM(pi/8)
+        )
         # Makes it so that the time to run is at minimum 2 (soft constraint, scalar included)
         # self.scalar = MX.sym("scalar")
         # self._add_constraint(
@@ -277,7 +280,7 @@ class CompiledLocalOpt:
             pass
             # self._add_constraint(
             #     f'cones{i}',
-            #     g=self.safe(self.rot(-self.psi[i])@((considered-self.z[i, :2].T) + vertcat(self.car_params['l_f']-self.car_params['l_r'], 0))).T, 
+            #     g=self.safe(self.rot(-self.psi[i])@((considered-self.z[i, :2].T) + vertcat(self.car_params['l_f']-self.car_params['l_r'], 0))).T,
             #     lbg=DM([1.0]*(self.N-2)*2),
             #     ubg=DM([inf]*(self.N-2)*2)
             # )
@@ -331,10 +334,10 @@ class CompiledLocalOpt:
             gcc_opt_flag (str, optional): optimization flags to pass to GCC. can be -O1, -O2, -O3, or -Ofast depending on how long you're willing to wait. Defaults to '-Ofast'.
         """
         self.solver = nlpsol('solver', self.nlp_solver, self.nlp, self.sopts)
-        if generate_c: 
+        if generate_c:
             self.solver.generate_dependencies('local_opt.c')
             os.system(f"mv local_opt.c {os.path.dirname(__file__)}/local_opt.c")
-        if compile_c:  
+        if compile_c:
             os.system(f'gcc -fPIC {gcc_opt_flag} -shared {os.path.dirname(__file__)}/local_opt.c -o {os.path.dirname(__file__)}/local_opt.so')
             # os.system(f'mv local_opt.so MPC/bin/local_opt.so') #TODO: fix this path if necessary
         if use_c:
@@ -352,7 +355,7 @@ class CompiledLocalOpt:
         cosine = (a@b)/(np.linalg.norm(a)*np.linalg.norm(b))
         cosine = 1 if cosine > 1 else -1 if cosine < -1 else cosine
         return np.arccos(cosine)*np.sign(np.linalg.det([a, b]))
-    
+
     def to_constant_tgrid(self, dt, z, u, t):
         """converts a solver result to a constant-dt representation. z, u, and t can be passed in with **res (from solve())
 
@@ -365,6 +368,7 @@ class CompiledLocalOpt:
         Returns:
             (np.ndarray, np.ndarray): arrays of states, controls
         """
+        print(f'LOCAL PATH INPUTS: dt={dt}, \n\tz={z}, \n\tu={u}, \n\tt={t}')
         cur = 0.
         states = []
         controls = []
@@ -386,7 +390,7 @@ class CompiledLocalOpt:
 
         return np.array(states), np.array(controls)
 
-        
+
     def solve(self, left, right, curr_state, err_ok=True):
         """crunch the numbers.
 
@@ -457,7 +461,7 @@ class CompiledLocalOpt:
         # print('silly:',res['z'].shape)
         res['u'] = self.soln['x'][:, 4:6]
         res['t'] = np.concatenate([[0.], np.cumsum(self.soln['x'][:, 6])[:-1]])
-        
+
 
         ## if the solved solution doesn't fill all 2 seconds
         ### NAIVE (pad "straight" controls until 2 seconds are filled)
