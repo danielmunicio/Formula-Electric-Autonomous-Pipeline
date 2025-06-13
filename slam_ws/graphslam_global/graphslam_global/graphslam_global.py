@@ -13,7 +13,7 @@ from sensor_msgs.msg import Imu
 from eufs_msgs.msg import WheelSpeedsStamped
 from eufs_msgs.msg import CarState
 from geometry_msgs.msg import Quaternion, Vector3, PoseStamped, Pose, Point, Point32
-from sensor_msgs.msg import PointCloud
+from sensor_msgs.msg import PointCloud, PointCloud2
 from visualization_msgs.msg import Marker
 from .utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar, adjust_cone_poses_to_previous_pose, segments_intersect
 
@@ -136,12 +136,14 @@ class GraphSLAM_Global(Node):
             return
         circumf = 0.4064 * np.pi
         ticks_per_rotation = 80
+        delta_time = time.perf_counter() - self.last_wheelspeed
         delta_ticks = np.average([msg.data[0] - self.initial_wheelspeeds[0], msg.data[1] - self.initial_wheelspeeds[1]])
         self.initial_wheelspeeds[0] = msg.data[0]
         self.initial_wheelspeeds[1] = msg.data[1]
         dx = circumf * delta_ticks / ticks_per_rotation
+        self.currentstate.velocity = dx / delta_time
         self.dist_traveled_wheelspeed += dx
-
+        self.last_wheelspeed = time.perf_counter()
     def update_state(self, dx: np.array, yaw: float, velocity: float) -> None:
         """
         Function that updates the State.msg variables after a new state has been produced

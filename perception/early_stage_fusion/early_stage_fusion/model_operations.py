@@ -1,10 +1,14 @@
 from ultralytics import YOLO
 import os
+from ament_index_python.packages import get_package_share_directory
 
 class ModelOperations:
 
     def __init__(self, root_dir):
-        self.model_path = '/home/daniel/segment_bounding_box_cones.pt'
+        pkg_path = get_package_share_directory('early_stage_fusion')
+        model_path = os.path.join(pkg_path, 'segment_bounding_box_cones.pt')
+        print("MODEL PATH: ", model_path)
+        self.model_path = model_path
         #print(self.model_path)
         # self.model_path = "/home/daniel/testing_model_new.pt"
         self.model = YOLO(self.model_path)
