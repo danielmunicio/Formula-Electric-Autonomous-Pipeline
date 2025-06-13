@@ -190,7 +190,7 @@ class CompiledLocalOpt:
         )
         self._add_constraint(
             'steering',
-            g = vec(self.x[:, 4]),
+            g = vec(self.theta),
             lbg = DM([-self.DF_MAX]*self.N),
             ubg = DM([self.DF_MAX]*self.N)
         )
@@ -246,8 +246,14 @@ class CompiledLocalOpt:
         self._add_constraint(
             'curr_heading',
             g = self.curr_state[2] - self.psi[0],
-            lbg = DM(-pi/8),
-            ubg = DM(pi/8)
+            lbg = DM(-pi/16),
+            ubg = DM(pi/16)
+        )
+        self._add_constraint(
+            'curr_steer',
+            g = self.curr_state[4] - self.theta[0],
+            lbg = DM(0.0),
+            ubg = DM(0.0)
         )
         # Makes it so that the time to run is at minimum 2 (soft constraint, scalar included)
         # self.scalar = MX.sym("scalar")
@@ -382,7 +388,7 @@ class CompiledLocalOpt:
 
             cur += dt
         # now pad it until it's 1.5x whats needed, for safety
-        while len(states)<mpc_settings.N*10*2:
+        while len(states)*dt < mpc_settings.N*mpc_settings.DT*2:
             controls.append(u[-2])
             controls[-1][0]=0.0
 
@@ -420,7 +426,7 @@ class CompiledLocalOpt:
         self.x0 = self.warmstart if self.warmstart is not None else vec(vertcat(
             DM([0.5]*self.N), # t
             DM(angles),       # psi
-            DM([curr_state[3]]*self.N), # v
+            DM([min(curr_state[3], 0.1)]*self.N), # v
             DM([curr_state[4]]*self.N), # th
             DM([0.0]*self.N), # a
             DM([0.0]*self.N), # thdot
@@ -445,6 +451,10 @@ class CompiledLocalOpt:
         )
         # self.warmstart = self.soln['x']
         print("SOLVE FINISHED")
+        print(self.solver.stats())
+        if self.solver.stats()['return_status'] == 'Invalid_Number_Detected':
+            print('cone ordering funny! overlapping bound pairs.')
+            raise AssertionError('cone ordering failed!')
         if err_ok and not self.solver.stats()['success']:
             raise AssertionError("Solver failed to converge")
         print("SOLVE OK")

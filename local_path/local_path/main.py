@@ -116,7 +116,7 @@ class LocalPath(Node):
             self.fails=0
         except AssertionError:
             self.fails += 1
-            if 1 <= self.fails <= 2:
+            if 1 <= self.fails <= 2 or self.res is None:
                 return
         except UnboundLocalError:
             print('UNBOUND LOCAL ERROR!!!')

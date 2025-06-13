@@ -47,9 +47,9 @@ def connect_close_points(points, max_distance):
 
     return G
 
-def compute_voronoi(blue_points, yellow_points):
+def compute_voronoi(*point_sets):
     """Compute Voronoi diagram for combined blue and yellow points."""
-    combined_points = np.vstack((blue_points, yellow_points))
+    combined_points = np.vstack(point_sets)
     vor = Voronoi(combined_points)
     return vor
 
@@ -174,12 +174,13 @@ def get_ordered_points(vor_path, vor, blue_points, yellow_points, initial_pos):
     yellow_mask[:] = True
 
     # first read to np array
+
     vor_path = np.array([initial_pos] + [list(vor.vertices[node]) for node in vor_path])
     # then interpolate: we need midpoints of every edge, otherwise we might skip some cones
     # since voronoi nodes are at the equidistant points we get undefined behavior based on some funny float math and tolerancing
     # vor_path = np.array([vor_path[int(i/4)] if i%4==0 else (vor_path[int(i/4)]*((i%4)/4)+vor_path[int(i/4)+1])*(((4-(i%4)))/4) for i in range(4*(len(vor_path)-1))])
     vor_path = np.array([vor_path[int(i/2)] if i%2==0 else (vor_path[int(i/2)]+vor_path[int(i/2)+1])/2 for i in range(2*len(vor_path)-1)])
-
+    print("VOR PATH SHAPE", vor_path.shape)
     for voronoi_point in vor_path:
 
         # print(node)
@@ -232,7 +233,7 @@ def evenly_spaced_points(points, n):
     fy = interp1d(norm_distances, points[:, 1], kind='linear')
 
     # Generate evenly spaced distances
-    evenly_spaced = np.linspace(0, 1, n)
+    evenly_spaced = np.linspace(0, 1, n, endpoint=True)
 
     # Interpolate x and y coordinates
     x_new = fx(evenly_spaced)
@@ -250,19 +251,19 @@ def make_pairs(n, ordered_blue, ordered_yellow, vor_path, vor, initial_pos):
     yellow_prev_idx = 0
     # print(blue.shape, yellow.shape)
     for idx, p in enumerate(center):
-        n_to_go = 10*n-(n-idx)
+        n_to_go = 10*n-(n-idx) # ensures there are always enough left for the remaining states
 
         blue_idx = np.argmin(np.linalg.norm(blue[blue_prev_idx:n_to_go]-p, axis=1))
         # print(f'index array (blue): {blue_idx}')
         blue_idx += blue_prev_idx
         blue_out.append(blue[blue_idx])
-        blue_prev_idx = blue_idx
+        blue_prev_idx = blue_idx+1
 
         yellow_idx = np.argmin(np.linalg.norm(yellow[yellow_prev_idx:n_to_go]-p, axis=1))
         # print(f'index array (yellow): {yellow_idx}')
         yellow_idx += yellow_prev_idx
         yellow_out.append(yellow[yellow_idx])
-        yellow_prev_idx = yellow_idx
+        yellow_prev_idx = yellow_idx+1
         # print(idx, blue_idx, yellow_idx)
     return np.array(blue_out), np.array(yellow_out)
 
@@ -313,9 +314,10 @@ def cone_ordering(msg, state: list[float]):
     for idx, i in enumerate(left):
         dists = np.linalg.norm(i-right, axis=1)
         mindex = np.argmin(dists)
-        if dists[mindex] < 0.1:
+        if dists[mindex] < settings.ELIMINATE_SAME_COLOR_CONES_DIST:
             rmask[mindex] = True
             lmask[idx] = True
+    mystery = left[lmask]
     left = left[np.logical_not(lmask)]
     right = right[np.logical_not(rmask)]
 
@@ -330,7 +332,7 @@ def cone_ordering(msg, state: list[float]):
     l_edge_coords = [(left[edge[0]], left[edge[1]]) for edge in l_edges]
     y_edge_coords = [(right[edge[0]], right[edge[1]]) for edge in r_edges]
 
-    vor = compute_voronoi(left, right)
+    vor = compute_voronoi(left, right, mystery)
     vor_graph = build_voronoi_graph(vor, left, right, settings.MAX_DIST_TO_POINT)
     vor_path = traverse_voronoi_graph(vor_graph, state[0:2], settings.MAX_TOTAL_LENGTH, [l_edge_coords, y_edge_coords], state[2], left, right)
 
