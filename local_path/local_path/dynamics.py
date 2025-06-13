@@ -44,4 +44,3 @@ def discrete_custom_integrator(n = 3, l_r=0.5, l_f=0.5, m=1.0):
         x = x+f(xm, u)*(dt/n)
 
     return ca.Function('integrator', [x0, u, dt], [x])
-
