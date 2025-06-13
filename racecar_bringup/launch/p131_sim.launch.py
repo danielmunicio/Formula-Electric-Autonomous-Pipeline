@@ -3,7 +3,6 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     ld = LaunchDescription()
-    print("boobies")
     mpc_node = Node(
         package = "mpc",
         executable = "mpc"
