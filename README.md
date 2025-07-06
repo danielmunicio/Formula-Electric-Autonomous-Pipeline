@@ -106,13 +106,19 @@ where `<package-name>` is the package where the node is located. All nodes, thei
 |`local_path`               |`local_path`            |
 |`global_path`              |`global_path`           |
 |`graphslam_global`         |`graphslam_global`      |
-|`microcontroller`          |`arduino_node`          |
+|`microcontroller`          |`dual_mcu`              |
 
 ## Launchfiles
-A launchfile allows you to launch multiple nodes at the same time. The launch files we have are
+A launchfile allows you to launch multiple nodes at the same time, using the command:
+``` bash
+ros2 launch sn4_bringup <launch-file-name>
+```
 
-* `ros2 launch racecar_bringup p131mks.launch.py` - Launches all nodes needed to run the sim (MPC, Local/Global Path, GraphSLAM). Will eventually have yaml file with sim configurations
+ The launch files we have are
 
-* `perception_launch.py` - Launches the perception pipeline, i.e. camera, LiDAR and sensor fusion nodes. No sensor nodes are launched.
-
-* `Full hardware launch` - to be added
+* `p131_sim.py` - Launches all nodes needed to run the sim (MPC, Local/Global Path, GraphSLAM). Will eventually have yaml file with sim configurations
+* `perception.py` - Camera + LiDAR drivers
+* `all_sensors.py` - Microcontroler Node & perception.py Launch
+* `pnc.py` - Local/Global Path + MPC 
+* `localization.py` - SLAM + Perception Pipeline
+* `full_launch.py` - Full hardware and software launch

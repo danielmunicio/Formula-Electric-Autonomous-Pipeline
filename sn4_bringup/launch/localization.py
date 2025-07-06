@@ -9,6 +9,11 @@ def generate_launch_description():
         executable = "graphslam_global"
     )
 
+    perception_node = Node(
+        package = 'early_stage_fusion',
+        executable = 'dual_realsense'
+    )
     ld.add_action(graphslam_node)
+    ld.add_action(perception_node)
 
     return ld

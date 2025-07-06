@@ -6,7 +6,7 @@ import serial
 from sensor_msgs.msg import Imu
 from ackermann_msgs.msg import AckermannDriveStamped
 from feb_msgs.msg import State
-from std_msgs.msg import Float64MultiArray
+from std_msgs.msg import Float64MultiArray, Float64
 import time
 
 class Arduino(Node):
@@ -31,7 +31,11 @@ class Arduino(Node):
             '/odometry/wheelspeeds',
             1
         )
-        
+        self.pack_voltage_publisher = self.create_publisher(
+            Float64, 
+            '/accumulator/voltage',
+            1
+        )
         # Initialize controls
         self.acceleration = 0
         self.steering_angle = 0 
@@ -95,8 +99,11 @@ class Arduino(Node):
             imu_pattern = re.compile(
                             r'OX:\s*([-\d.]+)\s*OY:\s*([-\d.]+)\s*OZ:\s*([-\d.]+)\s*'
                             r'AX:\s*([-\d.]+)\s*AY:\s*([-\d.]+)\s*AZ:\s*([-\d.]+)\s*MT:\s*([-\d.]+)\s*MW:\s*([-\d.]+)\s*MA:\s*([-\d.]+)')
-            
+            pack_voltage_pattern = re.compile(r"Vbatt:\s*([-+]?\d*\.?\d+)")
+
             imu_match = imu_pattern.search(data)
+            voltage_match = pack_voltage_pattern.search(data)
+
             if imu_match:
                 ox, oy, oz = map(float, imu_match.group(1, 2, 3))
                 ax, ay, az = map(float, imu_match.group(4, 5, 6))
@@ -111,6 +118,11 @@ class Arduino(Node):
                 imu_msg.linear_acceleration.z = az
                 self.imu_publisher.publish(imu_msg)               
                 #self.get_logger().info(f"Published IMU data: {imu_msg.orientation.x}")
+            if voltage_match:
+                pack_voltage = float(voltage_match.group(1))
+                msg = Float64()
+                msg.data = pack_voltage
+                self.pack_voltage_publisher.publish(msg)
 
 def main(args=None):
     rclpy.init(args=args)

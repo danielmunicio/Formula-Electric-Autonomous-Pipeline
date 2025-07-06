@@ -41,6 +41,9 @@ class EarlyStageFusionNode(Node):
         # Publishers
         self.cones_cartesian_pub = self.create_publisher(ConesCartesian, '/perception_cones', 1)
         self.perception_visual_pub = self.create_publisher(PointCloud2, '/perception_cones_viz', 1)
+        self.yolo_model_pub_left = self.create_publisher(Image, '/yolo_pub_1', 1)
+        self.yolo_model_pub_right = self.create_publisher(Image, '/yolo_pub_2', 1)
+
 
         # Initialize msg variables
         self.camera_info_msg = None
@@ -138,7 +141,8 @@ class EarlyStageFusionNode(Node):
         cones_color = []
 
         if left:
-            segmentation_outputs, classes, conf = self.model_operator.predict(left_img)
+            segmentation_outputs, classes, conf, annotated_img = self.model_operator.predict(left_img)
+            self.yolo_model_pub_left.publish(CvBridge().cv2_to_imgmsg(annotated_img, encoding="bgr8"))
             #x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D, left_img)
             #print("classes: ", classes)
             x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, left_points2D, left_points3D)
@@ -147,13 +151,14 @@ class EarlyStageFusionNode(Node):
             cones_color += color
         else:
             # Now do Right Image
-            segmentation_outputs, classes, conf = self.model_operator.predict(right_img)
+            segmentation_outputs, classes, conf, annotated_img = self.model_operator.predict(right_img)
+            self.yolo_model_pub_right.publish(CvBridge().cv2_to_imgmsg(annotated_img, encoding="bgr8"))
+            # self.yolo_model_pub_right.publish(annotated_img)
             #x, y, color = self.get_distances_debug(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D, right_img)
             x, y, color = self.get_distances(segmentation_outputs, classes, conf, h, w, right_points2D, right_points3D)
             cones_x += x
             cones_y +=  y
             cones_color += color
-
         cones_msg.header = self.recieved_header
         cones_msg.x = cones_x
         cones_msg.y = cones_y
@@ -192,7 +197,7 @@ class EarlyStageFusionNode(Node):
         x = []
         y = []
         color = []
-
+        prev_centroids_added = []
         for idx, segmentation_output in enumerate(segmentation_outputs):
             if conf[idx] > settings.yolo_min_confidence:
                 mask = np.zeros((h, w), dtype=np.uint8)
@@ -216,9 +221,25 @@ class EarlyStageFusionNode(Node):
                             y_pos = np.median(points_in_polygon[:, 1])
                             color_cone = classes[idx]
                             if (x_pos < 60 and y_pos < 60):
-                                x.append(float(x_pos))
-                                y.append(float(y_pos))
-                                color.append(int(color_cone))
+                                indices_remove = []
+                                for prev_centroid_idx, prev_centroid in enumerate(prev_centroids_added):
+                                    print("Centroids", np.linalg.norm(prev_centroid - centroid))
+                                    if np.linalg.norm(prev_centroid - centroid) < 200:
+                                        indices_remove.append(prev_centroid_idx)
+                                if len(indices_remove) == 0:
+                                    x.append(float(x_pos))
+                                    y.append(float(y_pos))
+                                    color.append(int(color_cone))
+                                    prev_centroids_added.append(centroid)
+                                else:
+                                    for idx_remove in reversed(indices_remove):
+                                        print(idx_remove, len(color), len(x), len(y))
+                                        color.pop(idx_remove)
+                                        x.pop(idx_remove)
+                                        y.pop(idx_remove)
+                                        prev_centroids_added.pop(idx_remove)
+
+                            
 
         chosen_classes = [self.yolo_class_to_feb_class[self.classesToActual[int(color[i])]] for i in range(len(color))]
 
