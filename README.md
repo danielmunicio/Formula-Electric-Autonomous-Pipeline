@@ -7,11 +7,11 @@
     - [Install CasADi, HSL Solvers, and Other Libraries](#install-casadi-hsl-solvers-and-other-libraries)
     - [Clone Repo to Your Machine](#clone-repo-to-your-machine)
     - [Install and Set Up Camera and LiDAR Drivers](#install-and-set-up-camera-and-lidar-drivers)
-2. [Launching the Sensor Nodes](#launching-the-sensor-nodes)
+3. [Running the code](#table-of-nodes)
+    - [Table of Nodes](#table-of-nodes)
+    - [Launchfiles](#launchfiles)
     - [RoboSense M1 LiDAR](#robosense-m1-lidar)
-    - [Intel Realsense Camera](#intel-realsense-camera)
-3. [Table of Nodes](#table-of-nodes)
-4. [Launchfiles](#launchfiles)
+
 
 ---
 ## Installation
@@ -68,22 +68,6 @@ bash feb_lidar_setup.bash
 ```
 In case you switch to a different dongle, the script will create a new connection profile if you run it again. When the connection profile has been created, you can connect the LiDAR to your computer. Make sure the green LED on the ethernet port is blinking at a constant high frequency; it means that data is being received by your computer.
 
-## Launching the sensor nodes
-### RoboSense M1 LiDAR
-To run the driver (which is required in order to use the LiDAR with ROS2), connect the LiDAR to your computer using the ethernet cable and run the node.
-``` bash
-ros2 launch rslidar_sdk start.py
-```
-This will open up `rViz2` with the `rs_lidar/points` topic being visualized. Note that this will not work in the `VSCode` terminal due to some unresolved issue (launching `rViz2` does not work in `VSCode`).
-
-The repo of the driver with additional instruction can be found [here](https://github.com/RoboSense-LiDAR/rslidar_sdk/tree/main).
-
-### Intel Realsense camera
-Connect the camera to your computer using the USB cable and launch the camera driver using
-``` bash
-ros2 run realsense2_camera realsense2_camera_node
-```
-In this case, no `rViz2` window will be opened.
 
 ## Table of nodes
 To run node with name `<node-name>`, open a terminal and go to the `<ws-name>` workspace of the node and source it.
@@ -122,3 +106,12 @@ ros2 launch sn4_bringup <launch-file-name>
 * `pnc.py` - Local/Global Path + MPC 
 * `localization.py` - SLAM + Perception Pipeline
 * `full_launch.py` - Full hardware and software launch
+
+### RoboSense M1 LiDAR
+To run the driver (which is required in order to use the LiDAR with ROS2), connect the LiDAR to your computer using the ethernet cable and run the node.
+``` bash
+ros2 launch rslidar_sdk start.py
+```
+This will open up `rViz2` with the `rs_lidar/points` topic being visualized. Note that this will not work in the `VSCode` terminal due to some unresolved issue (launching `rViz2` does not work in `VSCode`).
+
+The repo of the driver with additional instruction can be found [here](https://github.com/RoboSense-LiDAR/rslidar_sdk/tree/main).
