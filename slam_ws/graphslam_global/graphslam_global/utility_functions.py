@@ -94,19 +94,18 @@ def adjust_cone_poses_to_previous_pose(previous_states, cones, timestamp):
     idx_to_remove: latest index to remove -- old poses 
     """
 
-    print("HELS:LDFKJS:LDKFj")
-    print("OPREVIOUS STATES: ", previous_states)
-    print("CONES: ", cones)
-    print("TIMESTAMP: ", timestamp)
     if previous_states is None:
         return
+    print('here6')
     prev_states_times = previous_states[:, 0]
+    print("TIMESTAMP: ", timestamp)
+    print("PREV STATE TIMES: ", prev_states_times)
     idx = np.searchsorted(prev_states_times, timestamp, side='right')
 
     # random one in a million edge cases that probably wont happen
     if idx == 0 or idx - 10 >= len(previous_states):  
-        print("LEN PREVIOUS STATES: ", len(previous_states))
-        print("IDX: ", idx)
+        print("INDEX: ", idx)
+        print('here9')
         return
 
     # This looks gross, but it just averages the 2 closest poses to the timestamp
@@ -116,8 +115,6 @@ def adjust_cone_poses_to_previous_pose(previous_states, cones, timestamp):
     # Difference between current state, and the state when we saw the cones
     delta_pose = previous_states[-1, 1:3] - closest_state
 
-    print("returning: ",  [np.hstack([cones[:, 0:2] - delta_pose, cones[:, 2:3]]), idx - 1]
-)
     return [np.hstack([cones[:, 0:2] - delta_pose, cones[:, 2:3]]), idx - 10]
 
 def ccw(A,B,C):

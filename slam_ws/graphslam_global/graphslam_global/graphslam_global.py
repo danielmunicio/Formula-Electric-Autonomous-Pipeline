@@ -126,6 +126,9 @@ class GraphSLAM_Global(Node):
         return
 
     def wheelspeed_sub_sim(self, msg: WheelSpeedsStamped):
+        if self.calibrated[0] is False:
+            self.calibrated[0] = True
+            return
         self.currentstate.velocity = ((msg.speeds.lb_speed + msg.speeds.rb_speed)/2)*np.pi*0.505/60
 
     def wheelspeed_sub(self, msg: Float64MultiArray): 
@@ -172,20 +175,11 @@ class GraphSLAM_Global(Node):
             gate_left = (self.orange_x_pos, self.orange_y_bounds[0])
             gate_right = (self.orange_x_pos, self.orange_y_bounds[1])
 
-            print('-------------------------------------')
-            print("CHECKING POINTS: ")
-            print("CAR CURRENT POSE: ", car_curr)
-            print("PERVIOUS CAR POSE: ", car_prev)
-            print("BARRIER LEFT: ", gate_left)
-            print("BARRIER RIGHT: ", gate_right)
-            print("--------------------------------------")
             if segments_intersect(car_prev, car_curr, gate_left, gate_right):
-                print("WE HAVE INTERSECTION")
                     # It should take at least 30 seconds to finish a lap
                 if np.abs(time.perf_counter() - self.lap_start_time > 20):
                     self.lap_start_time = time.perf_counter()
                     self.lap_counter += 1
-                    print("WE DID A LAP!")
 
             if self.lap_counter > 0:
                 self.local_map.header.stamp = self.get_clock().now().to_msg()
@@ -268,6 +262,7 @@ class GraphSLAM_Global(Node):
             dx = self.dist_traveled_wheelspeed * np.array([math.cos(self.currentstate.heading), math.sin(self.currentstate.heading)])
             self.dist_traveled_wheelspeed = 0
 
+
         self.update_state(dx, self.currentstate.heading, self.currentstate.velocity)
 
         self.state_pub.publish(self.currentstate)
@@ -331,6 +326,7 @@ class GraphSLAM_Global(Node):
                 cone_dx = cone_matrix[:,0] * np.cos(cone_matrix[:,1]+self.currentstate.heading) # r * cos(theta) element wise
                 cone_dy = cone_matrix[:,0] * np.sin(cone_matrix[:,1]+self.currentstate.heading) # r * sin(theta) element_wise
                 cartesian_cones = np.vstack((cone_dx, cone_dy, cone_matrix[:,2])).T # n x 3 array of n cones and dx, dy, color   -- input for update_graph
+                new_cones = cartesian_cones
 
             else: 
                 # Convert cone lists to (N, 3) matrix: each row is [x, y, color]
@@ -356,17 +352,17 @@ class GraphSLAM_Global(Node):
 
                 cone_colors = cone_matrix[:, 2:]
                 cartesian_cones = np.hstack([cones_local, cone_colors])
+
                 cones_timestamp = cones.header.stamp.sec + cones.header.stamp.nanosec * 1e-9
+                # Acknolwedges the fact that the cones message is based on a PREVIOUS pose
+                arr = adjust_cone_poses_to_previous_pose(self.last_n_poses, cartesian_cones, cones_timestamp)
+                if arr == None:
+                    return
+                new_cones = arr[0]
+                idx_to_remove = arr[1]
 
-            # Acknolwedges the fact that the cones message is based on a PREVIOUS pose
-            arr = adjust_cone_poses_to_previous_pose(self.last_n_poses, cartesian_cones, cones_timestamp)
-            if arr == None:
-                return
-            new_cones = arr[0]
-            idx_to_remove = arr[1]
-
-            # Remove poses from before that idx
-            self.last_n_poses = self.last_n_poses[idx_to_remove:, :]
+                # Remove poses from before that idx
+                self.last_n_poses = self.last_n_poses[idx_to_remove:, :]
 
            # last_slam_update initialized to infinity, so set current state x,y to 0 in the case. otherwise, update graph with relative position from last update graph
             self.slam.update_graph(
@@ -387,8 +383,8 @@ class GraphSLAM_Global(Node):
                 self.orange_x_pos = np.average(orange_cones[:, 0])
         else:
             print("ORANGE BOUNDS: ", self.orange_y_bounds)
+        
         x_guess, lm_guess = self.slam.xhat, np.hstack((self.slam.lhat, self.slam.color[:, np.newaxis]))
-
         # Publish Running Estimate of Car Positions & Cone Positions in respective messages: positionguess & cone_vis_pub
 
         pos = np.array(x_guess[-1]).flatten()
@@ -396,16 +392,22 @@ class GraphSLAM_Global(Node):
         self.currentstate.y = pos[1]
 
         # Keep track of last published poses
-        now = self.get_clock().now().seconds_nanoseconds()
-        timestamp = now[0] + now[1] * 1e-9 
-        self.last_n_poses = np.vstack([self.last_n_poses, np.array([timestamp, self.currentstate.x, self.currentstate.y])])
+        if not self.using_simulator:
+            now = self.get_clock().now().seconds_nanoseconds()
+            timestamp = now[0] + now[1] * 1e-9 
+            self.last_n_poses = np.vstack([self.last_n_poses, np.array([timestamp, self.currentstate.x, self.currentstate.y])])
 
         #x and lm guess come out as lists, so change to numpy arrays
         x_guess = np.array(x_guess)
         lm_guess = np.array(lm_guess)
         
-        left_cones = lm_guess[np.round(lm_guess[:,2]) == 3][:,:2] # blue
-        right_cones = lm_guess[np.round(lm_guess[:,2]) == 1][:,:2] # yellow
+        if self.using_simulator:
+            left_cones = lm_guess[np.round(lm_guess[:,2]) == 2][:,:2] # blue
+            right_cones = lm_guess[np.round(lm_guess[:,2]) == 1][:,:2] # yellow
+
+        else:
+            left_cones = lm_guess[np.round(lm_guess[:,2]) == 3][:,:2] # blue
+            right_cones = lm_guess[np.round(lm_guess[:,2]) == 1][:,:2] # yellow
 
         #filter local conesfor sim & publihs in local_map_pub
 
@@ -433,7 +435,6 @@ class GraphSLAM_Global(Node):
             #self.local_map.header.seq = self.seq
             self.local_map.header.stamp = self.get_clock().now().to_msg()
             self.local_map.header.frame_id = "map"
-            print("PUBLISHED MAP!!")
             self.local_map_pub.publish(self.local_map)
 
         if self.publish_to_rviz:
@@ -521,7 +522,4 @@ class GraphSLAM_Global(Node):
         return close[:left_len][mask[:left_len]], close[left_len:][mask[left_len:]]
     
     def start_global_map_callback(self, msg: Float64):
-        print('---------------------------')
-        print(":FKSJDF:LKJDSF")
-        print('------------------------------')
         self.finished_first_lap = True

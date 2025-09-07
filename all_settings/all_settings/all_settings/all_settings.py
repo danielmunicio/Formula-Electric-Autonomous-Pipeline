@@ -114,7 +114,7 @@ class GraphSLAMSettings(metaclass=Settings):
     using_wheelspeeds: bool = True
 
     # Simulator Based Settings
-    using_simulator: bool = False
+    using_simulator: bool = True
     # Whether or not to use ground truth (perfectly accurate) measurements or not
     using_ground_truth_cones: bool = True
     using_ground_truth_wheelspeeds: bool = True # Whether or not to use the perfect wheel speeds
@@ -347,5 +347,5 @@ class ConeOrderingSettings(metaclass=Settings):
     MAX_SAME_COLOR_DIST = 6 # less than 2x track min width, greater than cone spacing along track
     MAX_DIST_TO_POINT = 7 # less than
     MAX_TOTAL_LENGTH = 15
-    MAKE_DEBUG_PLOTS = True
+    MAKE_DEBUG_PLOTS = False
     ELIMINATE_SAME_COLOR_CONES_DIST = 1.0 # can be up to 3 bc that's track width and track width is closest opposite color cones will ever get
