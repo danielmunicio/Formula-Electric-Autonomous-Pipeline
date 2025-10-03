@@ -163,7 +163,6 @@ class EarlyStageFusionNode(Node):
         cones_msg.x = cones_x
         cones_msg.y = cones_y
         cones_msg.color = cones_color
-        cones_msg.header.stamp = self.get_clock().now().to_msg()
         end_time = perf_counter()
         self.cones_cartesian_pub.publish(cones_msg)
         publish_perception_visual(self, cones_msg.x, cones_msg.y, cones_msg.color)
