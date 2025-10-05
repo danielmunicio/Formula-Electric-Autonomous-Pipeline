@@ -38,8 +38,24 @@ class ConeNoiseSimulator(Node):
         return x, y
 
     def cone_callback(self, msg):
-        # Adds noise to cones, and keeps them ready to publish
-        # Doesn't actually publish though, publishing controlled by a timer 
+        """
+        Process ground truth cone data and prepare noisy simulated measurements.
+
+        This callback receives ground truth cone positions from the simulator and generates
+        separate camera and LiDAR measurements by adding Gaussian noise. The noisy measurements
+        are stored internally but not published immediately - publishing is controlled by
+        separate timers to simulate realistic sensor rates.
+
+        Args:
+            msg (ConeArrayWithCovariance): Ground truth cone positions from simulator,
+                containing blue_cones and yellow_cones arrays.
+
+        Note:
+            - Camera measurements include color information (blue=2, yellow=1)
+            - LiDAR measurements do not include color (color=-1)
+            - Camera only includes cones with x > 0.1 (in front of vehicle)
+            - Different noise levels applied for camera vs LiDAR based on settings
+        """
         camera_msg = ConesCartesian()
         lidar_msg = ConesCartesian()
 
@@ -66,6 +82,17 @@ class ConeNoiseSimulator(Node):
         self.lidar_msg = lidar_msg
 
     def publish_camera(self):
+        """
+        Publish simulated camera cone detections at the configured camera rate.
+
+        This method is called by a timer at the camera publishing frequency (camera_hz).
+        It adds a realistic delay based on configured mean and standard deviation, then
+        publishes both the ConesCartesian message and a PointCloud visualization.
+
+        The publishing delay simulates real camera processing latency with:
+            delay ~ max(0, N(camera_delay_mean, camera_delay_std^2))
+
+        """
         if self.camera_msg is None:
             return
         sleep(max(0, np.random.normal(settings.camera_delay_mean, settings.camera_delay_std)))
@@ -82,6 +109,22 @@ class ConeNoiseSimulator(Node):
         self.cones_camera_vis_pub.publish(pointcloud_msg)
     
     def publish_lidar(self):
+        """
+        Publish simulated LiDAR cone detections at the configured LiDAR rate.
+
+        This method is called by a timer at the LiDAR publishing frequency (lidar_hz).
+        It adds a realistic delay based on configured parameters, then publishes the
+        LiDAR cone detections without color information.
+
+        The publishing delay simulates real LiDAR processing latency with:
+            delay ~ max(0, lidar_delay_mean, lidar_delay_std)
+
+        Published Topics:
+            /lidar/cones (ConesCartesian): Noisy LiDAR cone detections without color
+
+        Note:
+            Does nothing if no LiDAR message has been prepared yet (lidar_msg is None).
+        """
         if self.lidar_msg is None:
             return
         sleep(max(0, settings.lidar_delay_mean, settings.lidar_delay_std))
