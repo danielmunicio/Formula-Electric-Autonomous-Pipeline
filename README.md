@@ -1,4 +1,10 @@
-# Welcome to the Autonomous GitHub Repo!
+# Formula Electric @ Berkeley - System Integration
+
+This is the main repository for FEB Autonomous, containing all perception, planning, control, and localization code.
+
+## Documentation
+
+For detailed documentation, visit our [documentation page](#).
 
 ## Table of Contents
 1. [Installation](#installation)
