@@ -10,6 +10,13 @@ from std_msgs.msg import ColorRGBA
 from scipy.spatial.transform import Rotation as R
 
 def publish_filtered_pointcloud(self, points, header):
+    """
+    Publish ground-filtered point cloud for visualization in RViz.
+
+    Args:
+        points (np.ndarray): Nx4 array of filtered points (x, y, z, intensity)
+        header: ROS message header with frame_id and timestamp
+    """
     fields = [
         PointField(name='x', offset=0, datatype=PointField.FLOAT32, count=1),
         PointField(name='y', offset=4, datatype=PointField.FLOAT32, count=1),
@@ -24,11 +31,11 @@ def publish_filtered_pointcloud(self, points, header):
 
 def plot_clusters_3d(self, points, labels):
     """
-    Plots clustered 3D points using matplotlib, excluding noise points.
+    Plot clustered 3D points using matplotlib for DBSCAN parameter tuning.
 
     Args:
-        points (np.ndarray): Nx3 array of 3D points.
-        labels (np.ndarray): Cluster labels for each point.
+        points (np.ndarray): Nx3 array of 3D points
+        labels (np.ndarray): Cluster labels for each point (-1 for noise)
     """
     fig = plt.figure()
     ax = fig.add_subplot(111, projection='3d')
@@ -54,6 +61,13 @@ def plot_clusters_3d(self, points, labels):
 
 
 def publish_raw_pointcloud(self, filtered_points, header):
+    """
+    Publish raw filtered point cloud using ros2_numpy conversion.
+
+    Args:
+        filtered_points (np.ndarray): Nx4 array (x, y, z, intensity)
+        header: ROS message header
+    """
     msg = ros2_numpy.point_cloud2.array_to_point_cloud2(
         np.core.records.fromarrays(
             filtered_points.T,
@@ -66,6 +80,7 @@ def publish_raw_pointcloud(self, filtered_points, header):
 
 
 def publish_ground_plane_marker(self):
+    """Publish RViz marker visualizing the calibrated ground plane."""
     marker = Marker()
     marker.header.frame_id = "map"  # Make sure this matches your TF frames
     marker.header.stamp = self.get_clock().now().to_msg()

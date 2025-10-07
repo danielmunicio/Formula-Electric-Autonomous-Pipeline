@@ -61,4 +61,5 @@ autodoc_mock_imports = [
     'tf2_ros',
     'tf2_geometry_msgs',
     'image_geometry',
+    'scipy',
 ]

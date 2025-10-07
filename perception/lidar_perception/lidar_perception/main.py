@@ -19,7 +19,10 @@ from all_settings.all_settings import LiDAROnlySettings as settings
 from .visual_debugging import publish_filtered_pointcloud, plot_clusters_3d
 
 class LiDARCones(Node):
+    """ROS2 node for detecting cones from LiDAR point clouds using DBSCAN clustering."""
+
     def __init__(self):
+        """Initialize LiDAR perception node with publishers, subscribers, and ground plane parameters."""
         super().__init__('lidar_only')
         self.z_values = None
         self.recieved = False
@@ -32,6 +35,14 @@ class LiDARCones(Node):
         self.plane_normal = np.sqrt(self.a**2 + self.b**2 + self.c**2)
 
     def lidar_callback(self, pointcloud):
+        """
+        Process LiDAR point cloud to detect cones.
+
+        Filters ground points, clusters using GPU-accelerated DBSCAN, and validates cone-like clusters.
+
+        Args:
+            pointcloud (PointCloud2): Raw LiDAR point cloud message
+        """
         # Read points with intensity
         start = perf_counter()
         points_xyz = ros2_numpy.point_cloud2.point_cloud2_to_array(pointcloud)['xyz']
@@ -131,9 +142,16 @@ class LiDARCones(Node):
 
     def filter_points_by_plane_and_distance(self, points, threshold=0.05, top_threshold=0.5, max_distance=10.0):
         """
-        Vectorized filtering of points based on:
-        - Distance from a plane
-        - Distance from the origin
+        Filter points using ground plane equation and distance constraints.
+
+        Args:
+            points (np.ndarray): Nx4 array (x, y, z, intensity)
+            threshold (float): Minimum distance from ground plane (m)
+            top_threshold (float): Maximum distance from ground plane (m)
+            max_distance (float): Maximum range from origin (m)
+
+        Returns:
+            np.ndarray: Filtered points above ground within range
         """
         # Plane equation: ax + by + cz + d = 0
         xyz = points[:, :3]  # Shape (N, 3)
@@ -148,6 +166,16 @@ class LiDARCones(Node):
         return points[mask]
 
     def filter_cluster_for_cones(self, points, labels):
+        """
+        Filter DBSCAN clusters to identify cone-like objects by bounding box dimensions.
+
+        Args:
+            points (np.ndarray): Filtered point cloud
+            labels (np.ndarray): DBSCAN cluster labels
+
+        Returns:
+            list: Cluster labels that match cone dimensions
+        """
         cones = []
         unique_labels = set(labels) - {-1}
         for label in unique_labels:
@@ -166,6 +194,16 @@ class LiDARCones(Node):
     
 
     def filter_cluster_for_cones_cuML(self, points, labels):
+        """
+        Filter cuML DBSCAN clusters for cone-like objects using configurable bounding box constraints.
+
+        Args:
+            points (np.ndarray): Filtered point cloud
+            labels (cupy.ndarray): cuML DBSCAN cluster labels (GPU array)
+
+        Returns:
+            list: Cluster labels matching cone size criteria from settings
+        """
         cones = []
         # Convert cuPy labels to NumPy for indexing
         labels_np = cp.asnumpy(labels)
@@ -197,10 +235,14 @@ class LiDARCones(Node):
 
     def find_cone_position(self, pointcloud, method='median'):
         """
-        Find the position of a cone, given its pointcloud. For now only returns x and y position
+        Compute cone position from clustered points.
 
-        Args: 
-            pointcloud (numpy array): Nx3 array of 3D Points
+        Args:
+            pointcloud (np.ndarray): Nx3 array of 3D points in cone cluster
+            method (str): 'median' (robust) or 'mean' (faster)
+
+        Returns:
+            np.ndarray: 2D position (x, y) in meters
         """
         if method == 'median':
             cone_positions = np.median(pointcloud, axis=0)

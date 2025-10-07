@@ -26,6 +26,13 @@ UTILITIES_PATH = '/home/daniel/feb-system-integration/sensor_fusion/Extrinsic_Ca
 
 
 class EarlyStageFusionNode(Node):
+    """ROS2 node for early stage fusion of camera and LiDAR data.
+
+    Combines YOLO-based cone detection from dual cameras with LiDAR point clouds
+    to provide accurate 3D cone localization. Projects LiDAR points onto camera
+    frames and extracts depth from segmentation masks.
+    """
+
     def __init__(self):
         super().__init__('sensor_fusion_node')
 
@@ -71,6 +78,7 @@ class EarlyStageFusionNode(Node):
         self.plane_normal = np.sqrt(self.a**2 + self.b**2 + self.c**2)
 
     def realsense_left_callback(self, msg):
+        """Callback for left camera images. Triggers processing if synchronized with LiDAR."""
         self.realsense_left_image_msg = msg
         self.last_left_time = perf_counter()
         if self.realsense_right_image_msg is not None and self.lidar_msg is not None and self.last_lidar_time is not None:
@@ -78,6 +86,7 @@ class EarlyStageFusionNode(Node):
                 self.process(left=True)
 
     def realsense_right_callback(self, msg):
+        """Callback for right camera images. Triggers processing if synchronized with LiDAR."""
         self.realsense_right_image_msg = msg
         self.last_right_time = perf_counter()
         if self.realsense_left_image_msg is not None and self.lidar_msg is not None and self.last_lidar_time is not None:
@@ -85,6 +94,7 @@ class EarlyStageFusionNode(Node):
                 self.process(left=False)
        
     def lidar_callback(self, msg):
+        """Callback for LiDAR point clouds. Triggers processing if synchronized with cameras."""
         self.recieved_header = msg.header
         self.lidar_msg = msg
         if self.realsense_left_image_msg is not None and self.realsense_right_image_msg is not None and self.last_lidar_time is not None:
@@ -98,6 +108,11 @@ class EarlyStageFusionNode(Node):
 
 
     def process(self, left):
+        """Process camera and LiDAR data to detect and localize cones.
+
+        Args:
+            left: True to process left camera, False for right camera
+        """
         if left:
             h, w = 720, 1280
         else:
@@ -170,6 +185,19 @@ class EarlyStageFusionNode(Node):
         # ----------------------------------------------------------------------------------
 
     def process_pointcloud(self, points3D, points3D_homog, camera_matrix, left, h, w):
+        """Project 3D LiDAR points onto 2D camera image plane.
+
+        Args:
+            points3D: Nx3 array of LiDAR points
+            points3D_homog: Nx4 homogeneous coordinates of LiDAR points
+            camera_matrix: 3x3 camera intrinsic matrix
+            left: True for left camera, False for right
+            h: Image height in pixels
+            w: Image width in pixels
+
+        Returns:
+            tuple: (points2D, points3D) - 2D pixel coordinates and corresponding 3D points
+        """
         if left:
             R = self.left_R
             T = self.left_T
@@ -192,6 +220,20 @@ class EarlyStageFusionNode(Node):
         return points2D, points3D
 
     def get_distances(self, segmentation_outputs, classes, conf, h, w, points2D, points3D):
+        """Extract 3D cone positions from YOLO segmentation masks and projected LiDAR points.
+
+        Args:
+            segmentation_outputs: List of segmentation polygons from YOLO
+            classes: List of class IDs for each detection
+            conf: List of confidence scores for each detection
+            h: Image height in pixels
+            w: Image width in pixels
+            points2D: Nx2 array of projected LiDAR points in image coordinates
+            points3D: Nx3 array of corresponding 3D LiDAR points
+
+        Returns:
+            tuple: (x, y, color) - Lists of cone x positions, y positions, and color classes
+        """
         # Array of x y cone
         x = []
         y = []
@@ -246,6 +288,24 @@ class EarlyStageFusionNode(Node):
     
 
     def get_distances_debug(self, segmentation_outputs, classes, conf, h, w, points2D, points3D, image):
+        """Debug version of get_distances with interactive visualization.
+
+        Displays segmentation polygons, projected points, and matched points for each detection.
+        Press any key to advance through detections.
+
+        Args:
+            segmentation_outputs: List of segmentation polygons from YOLO
+            classes: List of class IDs for each detection
+            conf: List of confidence scores for each detection
+            h: Image height in pixels
+            w: Image width in pixels
+            points2D: Nx2 array of projected LiDAR points in image coordinates
+            points3D: Nx3 array of corresponding 3D LiDAR points
+            image: BGR image for visualization
+
+        Returns:
+            tuple: (x, y, color) - Lists of cone x positions, y positions, and color classes
+        """
         x = []
         y = []
         color = []
@@ -311,10 +371,18 @@ class EarlyStageFusionNode(Node):
         return x, y, color
 
     def filter_points_by_plane_and_distance(self, points, threshold=0.02, top_threshold=5, max_distance=20.0):
-        """
-        Vectorized filtering of points based on:
-        - Distance from the ground plane
-        - Distance from the car
+        """Filter LiDAR points by ground plane distance and range from sensor.
+
+        Removes ground points and distant points using vectorized operations.
+
+        Args:
+            points: Nx3 array of 3D points
+            threshold: Minimum distance from ground plane (meters)
+            top_threshold: Maximum distance from ground plane (meters)
+            max_distance: Maximum distance from sensor origin (meters)
+
+        Returns:
+            Filtered Nx3 array of points
         """
         # Plane equation: ax + by + cz + d = 0
         xyz = points[:, :3]  # Shape (N, 3)
@@ -329,6 +397,7 @@ class EarlyStageFusionNode(Node):
         return points[mask]
 
 def main(args=None):
+    """Launch the early stage fusion node."""
     rclpy.init(args=args)
     node = EarlyStageFusionNode()
     rclpy.spin(node)
