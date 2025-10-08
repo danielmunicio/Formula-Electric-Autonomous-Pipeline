@@ -1,5 +1,25 @@
-# Welcome to the FEB (soon to be) official GitHub Repo!
+# Formula Electric @ Berkeley - System Integration
 
+This is the main repository for FEB Autonomous, containing all perception, planning, control, and localization code.
+
+## Documentation
+
+For detailed documentation, visit our [documentation page](#).
+
+## Table of Contents
+1. [Installation](#installation)
+    - [Required Environment](#required-environment)
+    - [SSH Keys](#ssh-keys)
+    - [Install CasADi, HSL Solvers, and Other Libraries](#install-casadi-hsl-solvers-and-other-libraries)
+    - [Clone Repo to Your Machine](#clone-repo-to-your-machine)
+    - [Install and Set Up Camera and LiDAR Drivers](#install-and-set-up-camera-and-lidar-drivers)
+3. [Running the code](#table-of-nodes)
+    - [Table of Nodes](#table-of-nodes)
+    - [Launchfiles](#launchfiles)
+    - [RoboSense M1 LiDAR](#robosense-m1-lidar)
+
+
+---
 ## Installation
 Here, we will cover everything you will need to get going with coding for FEB Autonomous.
 
@@ -54,22 +74,6 @@ bash feb_lidar_setup.bash
 ```
 In case you switch to a different dongle, the script will create a new connection profile if you run it again. When the connection profile has been created, you can connect the LiDAR to your computer. Make sure the green LED on the ethernet port is blinking at a constant high frequency; it means that data is being received by your computer.
 
-## Launching the sensor nodes
-### RoboSense M1 LiDAR
-To run the driver (which is required in order to use the LiDAR with ROS2), connect the LiDAR to your computer using the ethernet cable and run the node.
-``` bash
-ros2 launch rslidar_sdk start.py
-```
-This will open up `rViz2` with the `rs_lidar/points` topic being visualized. Note that this will not work in the `VSCode` terminal due to some unresolved issue (launching `rViz2` does not work in `VSCode`).
-
-The repo of the driver with additional instruction can be found [here](https://github.com/RoboSense-LiDAR/rslidar_sdk/tree/main).
-
-### Intel Realsense camera
-Connect the camera to your computer using the USB cable and launch the camera driver using
-``` bash
-ros2 run realsense2_camera realsense2_camera_node
-```
-In this case, no `rViz2` window will be opened.
 
 ## Table of nodes
 To run node with name `<node-name>`, open a terminal and go to the `<ws-name>` workspace of the node and source it.
@@ -86,30 +90,34 @@ ros2 run <package-name> <node-name>
 ```
 where `<package-name>` is the package where the node is located. All nodes, their packages, and workspaces are presented in the table below.
 
-| Workspace `<ws-name>` | Package `<package-name>`  | Node `<node-name>`|
-|---                    |---                        |---                |
-|`perception_ws`        |`auto_calibration`         |`main`             |
-|`perception_ws`        |`camera_perception`        |`yolov8_node`      |
-|`perception_ws`        |`lidar_perception_cpp`     |`lidar_node_cpp`   |
-|`perception_ws`        |`sensor_fusion`            |`fusion_node`      |
+| Package `<package-name>`  | Node `<node-name>`     |
+| ---                       |---                     |
+|`mpc`                      |`mpc`                   |
+|`local_path`               |`local_path`            |
+|`global_path`              |`global_path`           |
+|`graphslam_global`         |`graphslam_global`      |
+|`microcontroller`          |`dual_mcu`              |
 
 ## Launchfiles
-A launchfile allows you to launch multiple nodes at the same time. The launch files we have are
-
-* `perception_launch.py` - Launches the perception pipeline, i.e. camera, LiDAR and sensor fusion nodes. No sensor nodes are launched.
-
-To launch, the terminal you are running from first has to be sourced properly. Make sure all workspaces
-where the nodes you will use are located are built with `colcon`. Then, source the terminal first by sourcing `comm_ws` to create an underlay (all our lauchfiles require this).
-```bash
-source ~/feb-system-integration/comm_ws/install/setup.bash
-```
-Repeat this with all required workspaces, i.e.
-```bash
-source ~/feb-system-integration/<required_ws>/install/setup.bash
-```
-where `<required_ws>` is a required workspace. Now, you can go into the `launch` folder and use `ros2 launch`, e.g.
+A launchfile allows you to launch multiple nodes at the same time, using the command:
 ``` bash
-cd ~/feb-system-integration/launch
-ros2 launch <file-name>
+ros2 launch sn4_bringup <launch-file-name>
 ```
-where `<file-name>` is one of the launchfiles listed above.
+
+ The launch files we have are
+
+* `p131_sim.py` - Launches all nodes needed to run the sim (MPC, Local/Global Path, GraphSLAM). Will eventually have yaml file with sim configurations
+* `perception.py` - Camera + LiDAR drivers
+* `all_sensors.py` - Microcontroler Node & perception.py Launch
+* `pnc.py` - Local/Global Path + MPC 
+* `localization.py` - SLAM + Perception Pipeline
+* `full_launch.py` - Full hardware and software launch
+
+### RoboSense M1 LiDAR
+To run the driver (which is required in order to use the LiDAR with ROS2), connect the LiDAR to your computer using the ethernet cable and run the node.
+``` bash
+ros2 launch rslidar_sdk start.py
+```
+This will open up `rViz2` with the `rs_lidar/points` topic being visualized. Note that this will not work in the `VSCode` terminal due to some unresolved issue (launching `rViz2` does not work in `VSCode`).
+
+The repo of the driver with additional instruction can be found [here](https://github.com/RoboSense-LiDAR/rslidar_sdk/tree/main).

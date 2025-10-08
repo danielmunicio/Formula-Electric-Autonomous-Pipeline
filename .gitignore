@@ -30,11 +30,34 @@ venv/
 # No solver created Code
 global_opt.c
 global_opt.so
+local_opt.c
+local_opt.so
+mpc.c
+mpc.so
 
 # simulator
 eufs_msgs/
 eufs_sim/
 
+.DS_Store
+
 delta_and_heading
 
-*.DS_Store
+*.gif
+*.csv
+cone_history.json
+run1/
+
+sim_data.txt
+*.casadi
+
+# YOLO Created Images
+**/runs/
+*.json
+
+from sympy import symbols, Eq, simplify, I, pprint
+Depth-Anything-V2
+*.csv
+runs/
+*.mtx
+nlp_hess_l.casadi
