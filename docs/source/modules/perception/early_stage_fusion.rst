@@ -127,7 +127,93 @@ The fusion pipeline processes each camera frame when synchronized with LiDAR dat
 
 3. **LiDAR-to-Camera Projection**
 
-   3D LiDAR points are projected onto the 2D camera image using calibrated extrinsic parameters:
+   3D LiDAR points are projected onto the 2D camera image using calibrated extrinsic parameters. This involves transforming points from the LiDAR coordinate frame to the camera coordinate frame, then projecting them onto the 2D image plane.
+
+   **Mathematical Formulation**
+
+   Given a 3D point in LiDAR coordinates :math:`\mathbf{P}_L = [x_L, y_L, z_L]^T`, we first transform it to camera coordinates using the extrinsic parameters:
+
+   .. math::
+
+      \mathbf{P}_C = R \mathbf{P}_L + \mathbf{T}
+
+   where:
+
+   - :math:`R \in \mathbb{R}^{3 \times 3}` is the rotation matrix transforming from LiDAR frame to camera frame
+   - :math:`\mathbf{T} \in \mathbb{R}^{3 \times 1}` is the translation vector from LiDAR origin to camera origin
+   - :math:`\mathbf{P}_C = [x_C, y_C, z_C]^T` is the point in camera coordinates
+
+   **Rotation Matrix Application**
+
+   The rotation matrix :math:`R` consists of three orthonormal column vectors representing the camera frame axes expressed in LiDAR coordinates:
+
+   .. math::
+
+      R = \begin{bmatrix} r_{11} & r_{12} & r_{13} \\ r_{21} & r_{22} & r_{23} \\ r_{31} & r_{32} & r_{33} \end{bmatrix}
+
+   The matrix multiplication :math:`R \mathbf{P}_L` rotates the LiDAR point to align with the camera's orientation. This is essential because the LiDAR and camera sensors are mounted at different angles on the vehicle.
+
+   **Homogeneous Coordinates Formulation**
+
+   For computational efficiency, we use homogeneous coordinates to combine rotation and translation into a single transformation:
+
+   .. math::
+
+      \tilde{\mathbf{P}}_C = \begin{bmatrix} x_C \\ y_C \\ z_C \\ 1 \end{bmatrix} =
+      \begin{bmatrix} R & \mathbf{T} \\ \mathbf{0}^T & 1 \end{bmatrix}
+      \begin{bmatrix} x_L \\ y_L \\ z_L \\ 1 \end{bmatrix} =
+      \begin{bmatrix} R & \mathbf{T} \end{bmatrix}
+      \begin{bmatrix} \mathbf{P}_L \\ 1 \end{bmatrix}
+
+   This 3×4 extrinsic matrix :math:`[R | \mathbf{T}]` transforms homogeneous LiDAR points to camera coordinates.
+
+   **Projection to Image Plane**
+
+   Once in camera coordinates, points are projected to the 2D image plane using the camera intrinsic matrix:
+
+   .. math::
+
+      \mathbf{p}_{img} = K \mathbf{P}_C =
+      \begin{bmatrix} f_x & 0 & c_x \\ 0 & f_y & c_y \\ 0 & 0 & 1 \end{bmatrix}
+      \begin{bmatrix} x_C \\ y_C \\ z_C \end{bmatrix} =
+      \begin{bmatrix} f_x x_C + c_x z_C \\ f_y y_C + c_y z_C \\ z_C \end{bmatrix}
+
+   **Full Projection Pipeline**
+
+   Combining the extrinsic and intrinsic transformations into a single projection matrix:
+
+   .. math::
+
+      P = K [R | \mathbf{T}]
+
+   The complete projection from 3D LiDAR point to 2D image coordinates is:
+
+   .. math::
+
+      s \begin{bmatrix} u \\ v \\ 1 \end{bmatrix} =
+      K [R | \mathbf{T}]
+      \begin{bmatrix} x_L \\ y_L \\ z_L \\ 1 \end{bmatrix} =
+      P \begin{bmatrix} \mathbf{P}_L \\ 1 \end{bmatrix}
+
+   where:
+
+   - :math:`s = z_C` is the depth (scale factor) in camera coordinates
+   - :math:`(u, v)` are the pixel coordinates in the image
+   - :math:`P \in \mathbb{R}^{3 \times 4}` is the full projection matrix
+
+   **Normalization to Pixel Coordinates**
+
+   The final pixel coordinates are obtained by dividing by the depth:
+
+   .. math::
+
+      u = \frac{f_x x_C + c_x z_C}{z_C} = \frac{f_x x_C}{z_C} + c_x
+
+      v = \frac{f_y y_C + c_y z_C}{z_C} = \frac{f_y y_C}{z_C} + c_y
+
+   This perspective division converts from homogeneous to Euclidean coordinates, mapping 3D points to 2D pixel locations.
+
+   **Implementation**
 
    .. code-block:: python
 
