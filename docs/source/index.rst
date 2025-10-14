@@ -14,7 +14,6 @@ Welcome to the FEB System Integration documentation. This system provides autono
    modules/global_path
    modules/local_path
    modules/mpc
-   modules/microcontroller
 
 Indices and tables
 ==================

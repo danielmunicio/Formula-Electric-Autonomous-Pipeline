@@ -39,6 +39,9 @@ sys.path.insert(0, os.path.abspath('../../slam_ws'))
 sys.path.insert(0, os.path.abspath('../../slam_ws/graphslam_global'))
 sys.path.insert(0, os.path.abspath('../../slam_ws/graphslam_global/graphslam_global'))
 sys.path.insert(0, os.path.abspath('../../slam_ws/graphslam_global/graphslam_global/MWEKF'))
+# Add MPC paths
+sys.path.insert(0, os.path.abspath('../../mpc'))
+sys.path.insert(0, os.path.abspath('../../mpc/mpc'))
 
 # -- Autodoc configuration ---------------------------------------------------
 
@@ -77,6 +80,8 @@ autodoc_mock_imports = [
     'scipy',
     'ackermann_msgs',
     'nav_msgs',
+    'casadi',
+    'control',
 ]
 
 # Configure autodoc to be more lenient with import errors
