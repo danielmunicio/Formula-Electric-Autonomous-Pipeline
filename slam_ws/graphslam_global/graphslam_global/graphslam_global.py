@@ -24,6 +24,122 @@ from eufs_msgs.msg import ConeArrayWithCovariance, ConeWithCovariance
 
 
 class GraphSLAM_Global(Node):
+    """
+    Early Stage Fusion GraphSLAM implementation for autonomous vehicle localization and mapping.
+
+    This ROS2 node implements GraphSLAM (Graph-based Simultaneous Localization and Mapping)
+    using pre-fused cone observations from the perception module. The system estimates vehicle
+    pose and builds a cone map through factor graph optimization.
+
+    **Architecture:**
+
+    - Receives fused cone observations from perception module
+    - Integrates IMU data for orientation and optionally acceleration
+    - Integrates wheel speed encoders for velocity estimation
+    - Performs data association between observations and landmarks
+    - Solves sparse optimization problem to estimate vehicle trajectory and cone map
+    - Publishes vehicle state and cone maps for path planning
+
+    **Subscribed Topics:**
+
+    - ``/fusion/cones`` or ``/perception_cones`` (ConeArrayWithCovariance or ConesCartesian): Fused cone observations
+    - ``/imu`` (sensor_msgs/Imu): IMU measurements for orientation
+    - ``/odometry/wheelspeeds`` (Float64MultiArray): Wheel speed measurements (if enabled)
+    - ``/ground_truth/cones``, ``/ground_truth/wheel_speeds``, ``/ground_truth/state``: Simulator ground truth (if in sim mode)
+
+    **Published Topics:**
+
+    - ``/slam/state`` (feb_msgs/State): Vehicle state (x, y, velocity, heading, lap_count)
+    - ``/slam/map/global`` (feb_msgs/Map): Complete cone map (after first lap)
+    - ``/slam/map/local`` (feb_msgs/Map): Local subset of cones near vehicle
+    - ``/slam/conemap`` (sensor_msgs/PointCloud): Cone map visualization (if publish_to_rviz=True)
+    - ``/slam/pose`` (geometry_msgs/PoseStamped): Vehicle pose for RViz (if publish_to_rviz=True)
+    - ``/slam/guessed_positions`` (sensor_msgs/PointCloud): Historical poses (if publish_to_rviz=True)
+    - ``/end_race`` (std_msgs/Bool): Race completion signal
+    - ``/lap_start`` (visualization_msgs/Marker): Orange cone gate visualization
+
+    **Key Features:**
+
+    - **GraphSLAM Backend**: Factor graph optimization using sparse linear algebra
+    - **Data Association**: Nearest-neighbor matching with optional ICP refinement
+    - **Lap Detection**: Automatic lap counting via orange cone gate detection
+    - **Coordinate Transforms**: Sensor-to-vehicle frame transformations (LiDAR offset: -0.9652m)
+    - **State Propagation**: Dead reckoning between SLAM updates using IMU and wheel speeds
+    - **Latency Compensation**: Adjusts cone observations to historical vehicle poses
+
+    **Configuration:**
+
+    All settings are loaded from ``all_settings.GraphSLAMSettings`` and
+    ``all_settings.GraphSLAMSolverSettings``. See configuration documentation for parameters.
+
+    **Update Strategy:**
+
+    The SLAM graph is updated when either condition is met:
+
+    - **Time-based** (if ``solve_by_time=True``): ``time.time() - last_update > solve_frequency``
+    - **Distance-based** (if ``solve_by_time=False``): ``||pos - last_pos|| > solve_distance``
+
+    **State Estimation:**
+
+    Between SLAM updates, vehicle state is propagated using:
+
+    - **Heading**: From IMU orientation (quaternion → Euler angles)
+    - **Velocity**: From wheel encoders or IMU acceleration integration
+    - **Position**: Dead reckoning: ``dx = velocity * dt * [cos(heading), sin(heading)]``
+
+    **Coordinate Frames:**
+
+    - **Sensor Frame**: LiDAR/Camera coordinate system
+    - **Vehicle Frame**: Center of Gravity (CoG) of vehicle
+    - **Map Frame**: Global SLAM coordinate system
+
+    **Lap Detection:**
+
+    The system detects lap completion by:
+
+    1. Identifying large orange cones (color code 0)
+    2. Computing vertical gate boundaries when sufficient cones detected
+    3. Monitoring vehicle trajectory for gate crossing via line segment intersection
+    4. Incrementing lap counter with cooldown (20-30 seconds minimum between laps)
+
+    After the first lap, the system publishes the complete global map.
+
+    **Example Usage:**
+
+    .. code-block:: python
+
+        rclpy.init()
+        slam_node = GraphSLAM_Global()
+        rclpy.spin(slam_node)
+        slam_node.destroy_node()
+        rclpy.shutdown()
+
+    **Performance:**
+
+    - Typical graph solve time: ~630 microseconds
+    - Update frequency: Configurable (default 10 Hz time-based or 0.5m distance-based)
+    - State propagation: IMU callback rate (typically 100+ Hz)
+
+    **Attributes:**
+
+        slam (GraphSLAMSolve): Core GraphSLAM optimization backend
+        currentstate (State): Current vehicle state estimate
+        global_map (Map): Complete cone map (published after lap 1)
+        local_map (Map): Local cone map near vehicle
+        last_slam_update (np.ndarray): Position of last SLAM update [x, y]
+        last_n_poses (np.ndarray): Historical poses for latency compensation (N x 3: [timestamp, x, y])
+        lap_counter (int): Number of completed laps
+        orange_y_bounds (list): Vertical bounds of orange cone gate [min_y, max_y]
+        finished_first_lap (bool): Whether first lap has been completed
+
+    **Notes:**
+
+    - LiDAR-to-CoG forward offset: -0.9652m (configured in coordinate transform)
+    - Blue cones: color code 2 (converted from 3 in perception output)
+    - Yellow cones: color code 1
+    - Large orange cones: color code 0
+    - Supports both physical car and EUFS simulator modes
+    """
     def __init__(self):
         print("SLAM INIT")
         # ROS2 INTEGRATIONS

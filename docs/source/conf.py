@@ -34,8 +34,21 @@ html_static_path = ['_static']
 import os
 import sys
 sys.path.insert(0, os.path.abspath('../..'))
+# Add SLAM workspace paths
+sys.path.insert(0, os.path.abspath('../../slam_ws'))
+sys.path.insert(0, os.path.abspath('../../slam_ws/graphslam_global'))
+sys.path.insert(0, os.path.abspath('../../slam_ws/graphslam_global/graphslam_global'))
+sys.path.insert(0, os.path.abspath('../../slam_ws/graphslam_global/graphslam_global/MWEKF'))
 
 # -- Autodoc configuration ---------------------------------------------------
+
+# Configure autodoc behavior
+autodoc_default_options = {
+    'members': True,
+    'undoc-members': True,
+    'show-inheritance': True,
+    'member-order': 'bysource',
+}
 
 # Mock imports for modules that may not be available during doc build
 autodoc_mock_imports = [
@@ -62,4 +75,14 @@ autodoc_mock_imports = [
     'tf2_geometry_msgs',
     'image_geometry',
     'scipy',
+    'ackermann_msgs',
+    'nav_msgs',
 ]
+
+# Configure autodoc to be more lenient with import errors
+autodoc_inherit_docstrings = False
+autodoc_typehints = 'description'
+
+# Workaround for modules with relative imports
+# Since the SLAM modules use relative imports and can't be imported directly,
+# we'll just document what we can (GraphSLAMSolve and utility_functions work fine)

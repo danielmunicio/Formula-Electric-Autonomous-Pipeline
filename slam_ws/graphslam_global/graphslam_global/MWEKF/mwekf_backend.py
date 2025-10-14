@@ -18,6 +18,47 @@ from all_settings.all_settings import MPCSettings as mpc_settings
 from ..utility_functions import compute_timediff, quat_to_euler, compute_delta_velocity, cartesian_to_polar
 
 class MWEKF_Backend():
+    """
+    Moving Window Extended Kalman Filter backend for high-frequency state estimation.
+
+    Implements EKF component of Late Stage Fusion SLAM, providing continuous state estimates
+    at sensor rates by fusing camera (30Hz), LiDAR (10Hz), IMU (100+Hz), and wheel speeds.
+
+    **State Vector:** :math:`[x, y, v, \\theta, l_{1,x}, l_{1,y}, \\ldots, l_{n,x}, l_{n,y}]^T`
+
+    Vehicle state (x, y, v, θ) plus moving window of cone positions.
+
+    **Dynamics Model:** Bicycle model with MPC control inputs (acceleration, steering)
+
+    **Measurement Types:**
+
+    - 0/1: Camera/LiDAR cone observations → vehicle frame
+    - 2: IMU heading → θ
+    - 3: Wheel speeds → v
+    - 4: SLAM position → (x, y)
+    - 5: SLAM cone map → full landmark corrections
+
+    **Measurement Noise (R):**
+
+    Camera: 1.8, LiDAR: 1.6, IMU: 2.0, Wheels: 0.5, SLAM pos: 0.25, SLAM cones: 0.01
+
+    **Key Methods:**
+
+    - ``g(state, u, dt)``: Propagate state with bicycle dynamics
+    - ``update(measurement, type)``: Single measurement EKF update
+    - ``update_cones(measurement, type)``: Batch cone observations EKF update
+    - ``add_cones(cones)``: Expand moving window with new landmarks
+    - ``get_cones(indices)``: Retrieve landmark positions
+
+    **Attributes:**
+
+        state (np.ndarray): Augmented state vector (4+2n) x 1
+        P (np.ndarray): Vehicle covariance (4 x 4)
+        P_cones (np.ndarray): Extended covariance (4+2n x 4+2n)
+        cones (np.ndarray): Landmark map (n x 3: [x, y, color])
+        last_u (np.ndarray): Control input [accel, steering, timestamp]
+        Q (np.ndarray): Process noise (4 x 4), cones assumed static
+    """
     def __init__(self, SLAM, x0):
         self.SLAM = SLAM
         self.state = x0[:, np.newaxis]

@@ -25,6 +25,85 @@ from ackermann_msgs.msg import AckermannDriveStamped
 
 
 class GraphSLAM_MWEKF(Node):
+    """
+    Late Stage Fusion SLAM using Moving Window EKF + GraphSLAM.
+
+    Combines high-frequency MWEKF state estimation with periodic GraphSLAM global optimization.
+    Fuses separate camera and LiDAR observations directly within SLAM rather than using pre-fused data.
+
+    **Key Features:**
+
+    - **MWEKF Backend**: Provides continuous state estimates at full sensor rates (camera 30Hz, LiDAR 10Hz)
+    - **GraphSLAM Backend**: Performs periodic global optimization for long-term consistency
+    - **Late Stage Fusion**: Processes camera and LiDAR observations separately with different noise models
+    - **MPC Integration**: Incorporates control commands for predictive state estimation
+    - **Data Association**: Matches observations to global map with color-aware nearest neighbor
+
+    **Subscribed Topics:**
+
+    - ``/camera/cones`` (ConesCartesian): Camera detections (30 Hz, R=1.8)
+    - ``/lidar/cones`` (ConesCartesian): LiDAR detections (10 Hz, R=1.6)
+    - ``/imu`` (Imu): IMU orientation (100+ Hz)
+    - ``/cmd`` (AckermannDriveStamped): MPC control commands
+    - ``/odometry/wheelspeeds`` or ``/ground_truth/wheel_speeds``: Velocity measurements
+
+    **Published Topics:**
+
+    - ``/slam/state`` (State): Vehicle state at sensor rate
+    - ``/slam/map/local`` (Map): Local cone map
+    - ``/slam/map/global`` (Map): Global cone map
+    - ``/slam/conemap``, ``/slam/pose``, ``/slam/guessed_positions``: Visualization (if enabled)
+
+    **Architecture:**
+
+    1. **Sensor Callbacks** → MWEKF updates at sensor rate (30-100 Hz)
+    2. **Timer (4 Hz)** → Transfer MWEKF state to GraphSLAM, solve, correct MWEKF
+    3. **Data Association** → Match new observations to global map, add new landmarks
+
+    **State Flow:**
+
+    .. code-block:: text
+
+        Camera/LiDAR → Data Association → MWEKF Update → Publish State
+                                           ↓ (4 Hz timer)
+                                    GraphSLAM Solve → MWEKF Correction
+
+    **Methods:**
+
+        camera_callback(msg): Process camera cone observations
+        lidar_callback(msg): Process LiDAR cone observations
+        imu_callback(msg): Process IMU orientation
+        mpc_callback(msg): Update control inputs for dynamics model
+        data_association(msg, color): Match observations to global map
+        load_mwekf_to_slam(): Transfer MWEKF state to GraphSLAM and solve
+        load_new_cones_to_slam(new_cones, matched_cones): Add new landmarks
+        publish_pose(): Publish vehicle state
+        publish_cone_map(cone_map): Publish cone map
+        local_cones(cones, radius): Filter cones by proximity and heading
+
+    **Configuration:**
+
+    Settings loaded from ``all_settings.MWEKFSettings``. Key parameters:
+
+    - ``max_landmark_distance_camera``: Camera data association threshold
+    - ``max_landmark_distance_lidar``: LiDAR data association threshold
+    - ``publish_to_rviz``: Enable visualization publishers
+    - ``using_simulator``: Use simulator-specific topics
+
+    **Performance:**
+
+    - MWEKF updates: 30-100 Hz (sensor dependent)
+    - GraphSLAM solve: 4 Hz (250ms timer)
+    - Typical solve time: ~630 microseconds
+
+    **Notes:**
+
+    - Camera observations can initialize new cones (with color)
+    - LiDAR observations only match existing cones (no color)
+    - MWEKF maintains moving window of nearby cones
+    - GraphSLAM maintains complete global map
+    - MPC commands enable predictive dynamics in EKF
+    """
     def __init__(self):
         # ROS2 INTEGRATIONS
         super().__init__('graphslam_global_node')

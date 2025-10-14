@@ -3,6 +3,54 @@ import scipy as sp
 from typing import Union
 
 class GraphSLAMSolve:
+    """
+    GraphSLAM optimization backend for SLAM using sparse factor graphs.
+
+    Implements full SLAM (Simultaneous Localization and Mapping) by jointly optimizing
+    vehicle trajectory and landmark map through sparse least squares optimization.
+
+    **Factor Graph Formulation:**
+
+    Solves :math:`\\min_{\\mathbf{x}, \\mathbf{l}} \\|A[\\mathbf{x}; \\mathbf{l}] - \\mathbf{b}\\|^2`
+
+    Where:
+        - :math:`\\mathbf{x}`: Vehicle poses at all timesteps :math:`[(x_0, y_0), (x_1, y_1), \\ldots]`
+        - :math:`\\mathbf{l}`: Landmark positions :math:`[(l_{1,x}, l_{1,y}), \\ldots, (l_{n,x}, l_{n,y})]`
+        - :math:`A`: Sparse constraint matrix (LIL format, converted to CSR for solving)
+        - :math:`\\mathbf{b}`: Constraint values (odometry and observations)
+
+    **Constraints:**
+
+    1. **Odometry**: :math:`w_{dx} (\\mathbf{x}_t - \\mathbf{x}_{t-1}) = w_{dx} \\Delta\\mathbf{x}_t`
+    2. **Observations**: :math:`w_z (\\mathbf{l}_i - \\mathbf{x}_t) = w_z \\mathbf{z}_{i,t}`
+
+    **Data Association:** Nearest-neighbor matching with color filtering and optional ICP refinement
+
+    **Solution Method:** Normal equations :math:`A^T A \\mathbf{x} = A^T \\mathbf{b}` using scipy sparse solver (~630μs)
+
+    **Attributes:**
+
+        xhat (np.ndarray): Optimized vehicle trajectory (T x 2)
+        lhat (np.ndarray): Optimized landmark positions (N x 2)
+        color (np.ndarray): Landmark colors (N,)
+        A (scipy.sparse.lil_array): Constraint matrix (sparse)
+        b (np.ndarray): Constraint vector
+        nvars (int): Number of state variables (2T + 2N)
+        neqns (int): Number of constraint equations
+        max_landmark_distance (float): Data association threshold (meters)
+        dx_weight (float): Odometry confidence weight (default: 2.0)
+        z_weight (float): Observation confidence weight (default: 1.0)
+
+    **Key Methods:**
+
+        update_graph(dx, z, color): Add odometry and observations to graph
+        solve_graph(): Solve optimization problem, update xhat and lhat
+        get_cones(color): Retrieve landmarks by color
+        get_positions(): Retrieve vehicle trajectory
+        data_association(z, color): ICP-based observation alignment
+
+    **Performance:** Typical solve time ~630μs with optimized sparse operations
+    """
     def __init__(self, x0: np.ndarray = np.array([0., 0.]), initial_rows: int = 100, initial_cols: int = 100, max_landmark_distance: float = 1, dx_weight: float = 2.0, z_weight: float = 1.0, dclip: float = 2.0, expansion_ratio: float = 1.7, local_radius: float = 1e5):
         """initialize GraphSLAMFast object
 
