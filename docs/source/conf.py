@@ -42,6 +42,11 @@ sys.path.insert(0, os.path.abspath('../../slam_ws/graphslam_global/graphslam_glo
 # Add MPC paths
 sys.path.insert(0, os.path.abspath('../../mpc'))
 sys.path.insert(0, os.path.abspath('../../mpc/mpc'))
+# Add path planning paths
+sys.path.insert(0, os.path.abspath('../../local_path'))
+sys.path.insert(0, os.path.abspath('../../local_path/local_path'))
+sys.path.insert(0, os.path.abspath('../../global_path'))
+sys.path.insert(0, os.path.abspath('../../global_path/global_path'))
 
 # -- Autodoc configuration ---------------------------------------------------
 
